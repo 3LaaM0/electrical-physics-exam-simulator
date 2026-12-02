@@ -708,6 +708,7 @@ window.lucide={createIcons:createIcons};
           <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-xs text-slate-500">
             منصة عملي الفيزياء الكهربية الخاصة — الفرقة الثانية كيمياء (ترم أول) • 4 تجارب تفاعلية + ورق رسم بياني مليمتري
             <span class="block mt-1 font-semibold text-cyan-600" dir="ltr">Developed by <a href="https://t.me/Alsh5_3laa" target="_blank" rel="noopener noreferrer" class="hover:underline"><i data-lucide="send" class="inline-block w-3.5 h-3.5 align-middle me-1 -mt-0.5"></i>3laa</a> &amp; <a href="https://t.me/S7lpmoz" target="_blank" rel="noopener noreferrer" class="hover:underline"><i data-lucide="send" class="inline-block w-3.5 h-3.5 align-middle me-1 -mt-0.5"></i>S7lp</a></span>
+            <span id="visitorLine" class="hidden block mt-1 text-[11px] text-slate-400"></span>
           </footer>
         `;
         bindNavbarEvents();
@@ -718,7 +719,25 @@ window.lucide={createIcons:createIcons};
         else if (STATE.page === 'grades') renderGradesPage(body);
       }
       if (window.lucide) lucide.createIcons();
+      paintVisits();
     }
+
+    // Visitor counter: the only thing that needs the network. Shows nothing unless the server answers with a real number.
+    let VISITS = null;
+    function paintVisits() {
+      const el = document.getElementById('visitorLine');
+      if (!el || VISITS === null) return;
+      el.textContent = 'عدد الزوار: ' + VISITS.toLocaleString('en-US');
+      el.classList.remove('hidden');
+    }
+    (function loadVisits() {
+      try {
+        if (location.protocol !== 'https:' && location.protocol !== 'http:') return;
+        fetch('/api/counter', { cache: 'no-store' }).then(r => (r.status === 200 ? r.json() : null)).then(j => {
+          if (j && typeof j.total === 'number') { VISITS = j.total; paintVisits(); }
+        }).catch(() => {});
+      } catch (e) {}
+    })();
 
     // =========================================================================
     // 6. PAGE 1: PRIVATE LOGIN GATE
@@ -1378,8 +1397,8 @@ window.lucide={createIcons:createIcons};
                 </div>
 
                 <div class="flex items-center justify-center gap-2">
-                  <button type="button" id="btnFreqMinus" class="math-ltr px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">- 1 kHz</button>
-                  <button type="button" id="btnFreqPlus" class="math-ltr px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">+ 1 kHz</button>
+                  <button type="button" id="btnFreqMinus" class="math-ltr px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">- 5 kHz</button>
+                  <button type="button" id="btnFreqPlus" class="math-ltr px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">+ 5 kHz</button>
                   ${expId === 2 ? `<button type="button" id="btnFreq20" class="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-bold">ضبط 20 kHz</button>` : ''}
                 </div>
               </div>
@@ -1478,8 +1497,8 @@ window.lucide={createIcons:createIcons};
       // Bind listeners once!
       document.getElementById('btnPowerToggle').addEventListener('click', () => { d.powerOn = !d.powerOn; syncLabUI(); });
       document.getElementById('freqSlider').addEventListener('input', e => { d.freq = Number(e.target.value); syncLabUI(); });
-      document.getElementById('btnFreqMinus').addEventListener('click', () => { d.freq = Math.max(exp.freqRange.min, d.freq - 1); syncLabUI(); });
-      document.getElementById('btnFreqPlus').addEventListener('click', () => { d.freq = Math.min(exp.freqRange.max, d.freq + 1); syncLabUI(); });
+      document.getElementById('btnFreqMinus').addEventListener('click', () => { d.freq = Math.max(exp.freqRange.min, d.freq - 5); syncLabUI(); });
+      document.getElementById('btnFreqPlus').addEventListener('click', () => { d.freq = Math.min(exp.freqRange.max, d.freq + 5); syncLabUI(); });
       const b20 = document.getElementById('btnFreq20');
       if (b20) b20.addEventListener('click', () => { d.freq = 20; syncLabUI(); });
 
