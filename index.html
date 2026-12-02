@@ -1,0 +1,2629 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>محاكي امتحان عملي الفيزياء الكهربية — تانية كيمياء</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      margin: 0;
+    }
+    .exam-paper {
+      background: #fffdf7;
+      background-image: linear-gradient(to bottom, transparent 31px, rgba(148, 163, 184, 0.16) 32px);
+      background-size: 100% 32px;
+      border: 1px solid #e2dcc8;
+    }
+    .lcd-display {
+      font-family: 'Courier New', Courier, monospace;
+      background: #0b1f17;
+      color: #34d399;
+      text-shadow: 0 0 8px rgba(52, 211, 153, 0.55);
+      border: 2px solid #1e293b;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+    }
+    .lcd-amber {
+      font-family: 'Courier New', Courier, monospace;
+      background: #1f1608;
+      color: #fbbf24;
+      text-shadow: 0 0 8px rgba(251, 191, 36, 0.55);
+      border: 2px solid #1e293b;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+    }
+    .math-ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: 'Cambria Math', 'Times New Roman', Georgia, serif;
+    }
+    canvas.graph-canvas {
+      touch-action: none;
+      cursor: crosshair;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    @keyframes pulseFlow {
+      0% { stroke-dashoffset: 24; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .current-flow {
+      stroke-dasharray: 6 6;
+      animation: pulseFlow var(--flow-speed, 1.2s) linear infinite;
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white shadow-lg md:sticky md:top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black shadow">
+          <i data-lucide="zap" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold leading-tight">محاكي امتحان عملي الفيزياء الكهربية</h1>
+          <p class="text-xs text-slate-300">الفرقة الثانية كيمياء (ترم أول) — 4 تجارب تفاعلية + ورقة رسم بياني</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Mode Switch -->
+        <div class="inline-flex rounded-lg bg-slate-800 p-1 border border-slate-700" role="group" aria-label="وضع التشغيل">
+          <button id="btnModeTrain" type="button" class="px-3 py-1.5 rounded-md text-xs font-bold transition">
+            وضع التدريب
+          </button>
+          <button id="btnModeExam" type="button" class="px-3 py-1.5 rounded-md text-xs font-bold transition">
+            وضع الامتحان
+          </button>
+        </div>
+
+        <!-- Random Draw -->
+        <button id="btnRandomDraw" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 transition shadow">
+          <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+          <span>قرعة الامتحان</span>
+        </button>
+
+        <!-- Exam Timer (Visible in Exam Mode) -->
+        <div id="examTimerBox" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-950 border border-rose-500/60 text-rose-200 text-xs font-mono font-bold">
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-rose-400"></i>
+          <span id="examTimerText">60:00</span>
+        </div>
+
+        <!-- Submit Exam Button -->
+        <button id="btnSubmitExam" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition shadow">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>تصحيح الورقة</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Experiment Selector Bar -->
+    <div class="bg-slate-800/95 border-t border-slate-700">
+      <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex items-center gap-2 overflow-x-auto" id="expNavBar">
+        <!-- Injected by JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+    <!-- Experiment Title Banner + Inner Tabs -->
+    <section id="expHeaderCard" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="expBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900">تجربة رقم 1</span>
+            <span id="modeStatusBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-900">وضع التدريب (التلميحات مفعّلة)</span>
+          </div>
+          <h2 id="expTitle" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1"></h2>
+        </div>
+
+        <!-- Inner 4 Exam Steps Tabs -->
+        <div id="innerTabsBar" class="flex flex-wrap gap-1.5">
+          <!-- Injected by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Dynamic Content Area -->
+    <div id="mainContentArea" class="space-y-4">
+      <!-- Rendered dynamically by JS -->
+    </div>
+  </main>
+
+  <!-- Grade / Report Modal -->
+  <div id="gradeModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
+      <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between rounded-t-2xl">
+        <div class="flex items-center gap-2">
+          <i data-lucide="award" class="w-6 h-6 text-amber-400"></i>
+          <h3 class="text-base sm:text-lg font-extrabold">نتيجة تصحيح ورقة الامتحان العملي</h3>
+        </div>
+        <button id="btnCloseGradeModal" type="button" class="text-slate-300 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="gradeModalBody" class="p-5 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 left-4 z-50 space-y-2 max-w-sm"></div>
+
+  <script>
+    // =========================================================================
+    // 1. GROUNDED DATA FROM USER'S DRIVE (عملي الفيزياء).pdf - 4 Experiments + Oral
+    // =========================================================================
+    const ALL_LAB_TOOLS = [
+      { id: 'board', name: 'قاعدة توصيل (بوردة)', icon: 'cpu' },
+      { id: 'resistor', name: 'مقاومة (150 Ω)', icon: 'minus' },
+      { id: 'coil', name: 'ملف حث (3.5 أو 4.2 mH)', icon: 'waves' },
+      { id: 'capacitor', name: 'مكثف ثابت (10 nF)', icon: 'pause' },
+      { id: 'capbox', name: 'صندوق مكثفات متغير (C)', icon: 'sliders' },
+      { id: 'voltmeter', name: 'فولتميتر تيار متردد (AC)', icon: 'gauge' },
+      { id: 'ammeter', name: 'أميتر تيار متردد (AC)', icon: 'activity' },
+      { id: 'oscillator', name: 'مولد ذبذبات (Oscillator)', icon: 'radio' },
+      { id: 'diode', name: 'وصلة ثنائية (دايود)', icon: 'play' },
+      { id: 'battery', name: 'بطارية تيار مستمر (DC)', icon: 'battery' }
+    ];
+
+    const EXPERIMENTS = {
+      1: {
+        id: 1,
+        shortTitle: '1. الحث الذاتي لملف',
+        title: 'تجربة رقم (1): تعيين الحث الذاتي لملف كهربي',
+        aim: 'تعيين المفاعلة الحثية (XL) والمحاثة الذاتية (L) لعدد من الملفات.',
+        aimKeywords: ['المفاعلة', 'الحثية', 'الحث', 'الذاتي', 'المحاثة', 'ملف', 'XL', 'L'],
+        theory: 'عند توصيل ملف بالتوالي مع مقاومة فإن نفس التيار يمر بالملف والمقاومة، ومن قانون أوم تكون النسبة بين فرق جهد الملف والمقاومة مساوية للنسبة بين المفاعلة الحثية والمقاومة، وتتناسب المفاعلة الحثية طردياً مع التردد.',
+        theoryKeywords: ['توالي', 'نفس التيار', 'طردي', 'التردد', 'ملف', 'مقاومة', 'أوم'],
+        tools: ['board', 'resistor', 'coil', 'voltmeter', 'ammeter', 'oscillator'],
+        laws: [
+          { id: 'xl_ratio', label: 'XL = (VL / VR) × R', correct: true },
+          { id: 'xl_freq', label: 'XL = 2π L F', correct: true },
+          { id: 'l_slope', label: 'L = Slope / (2π)', correct: true },
+          { id: 'xc_law', label: 'XC = 1 / (2π C F)', correct: false },
+          { id: 'z_law', label: 'Z = √(R² + (XL − XC)²)', correct: false }
+        ],
+        theoreticalMethod: 'تُعطى القيمة النظرية للملف مكتوبة عليه (L = 3.5 mH أو 4.2 mH) ومع المقاومة R = 150 Ω، ثم نقارن القيمة العملية الناتجة من ميل الخط المستقيم L = Slope / (2π) بالقيمة النظرية.',
+        practicalSteps: [
+          'اضبط مولد الذبذبات على تدريج 1 kHz.',
+          'اضبط الفولتميتر على تدريج 10 V.',
+          'وصل المقاومة والملف على التوالي مع الأميتر ومولد الذبذبات.',
+          'ابدأ في قياس فرق الجهد مرة للمقاومة (VR) ومرة للملف (VL) عند كل تردد وسجل النتائج في الجدول.',
+          'احسب XL = (VL / VR) × R لكل قراءة.',
+          'ارسم علاقة بيانية بين XL على المحور الرأسي و F على المحور الأفقي، ثم احسب الميل ومنه L = Slope / (2π).'
+        ],
+        defaultParams: { R: 150, L_mH: 3.5, Vsrc: 3.0 },
+        freqRange: { min: 5, max: 30, step: 1, initial: 5 },
+        hasGraph: true,
+        graphConfig: {
+          xLabel: 'F (×10³ Hz)',
+          yLabel: 'XL (Ω)',
+          xMin: 0, xMax: 30, xStep: 5,
+          yMin: 0, yMax: 600, yStep: 100,
+          type: 'linear_slope',
+          resultLabel: 'معامل الحث الذاتي L (mH)',
+          resultUnit: 'mH'
+        },
+        notebookRef: {
+          note: 'قيم الكراسة المرجعية (R = 150 Ω ، L نظري = 3.5 mH):',
+          rows: [
+            { F: 5, VL: 1.2, VR: 1.0, XL: 180 },
+            { F: 10, VL: 1.4, VR: 0.93, XL: 220 },
+            { F: 15, VL: 1.8, VR: 0.84, XL: 300 },
+            { F: 20, VL: 2.2, VR: 0.83, XL: 387 },
+            { F: 25, VL: 2.6, VR: 0.79, XL: 482 }
+          ],
+          theoValue: '3.5 mH',
+          pracValue: '3.8 mH (في الكراسة)'
+        }
+      },
+      2: {
+        id: 2,
+        shortTitle: '2. الممانعة في RLC',
+        title: 'تجربة رقم (2): الممانعة الكلية في دائرة توالي كهربية RLC',
+        aim: 'تعيين قيمة الممانعة الكلية (Z) في دائرة توالي كهربية RLC نظرياً وعملياً والمقارنة بينهما.',
+        aimKeywords: ['الممانعة', 'الكلية', 'Z', 'RLC', 'نظري', 'عملي'],
+        theory: 'جميع عناصر دائرة التيار المتردد لا تكون مقاومات أومية نقية؛ فالملف له مفاعلة حثية XL والمكثف له مفاعلة سعوية XC وتتأثر قيمتهما بالتردد، لذا تسمى المحصلة الاتجاهية لها مع المقاومة بالممانعة الكلية Z.',
+        theoryKeywords: ['مقاومات', 'أومية', 'نقية', 'ممانعة', 'تيار متردد', 'مفاعلة'],
+        tools: ['board', 'resistor', 'coil', 'capacitor', 'voltmeter', 'ammeter', 'oscillator'],
+        laws: [
+          { id: 'xl_freq', label: 'XL = 2π L F', correct: true },
+          { id: 'xc_law', label: 'XC = 1 / (2π C F)', correct: true },
+          { id: 'z_theo', label: 'Z (نظري) = √(R² + (XL − XC)²)', correct: true },
+          { id: 'z_prac', label: 'Z (عملي) = V / I', correct: true },
+          { id: 'fr_law', label: '1/Fr² = 4π²LC + 4π²LCL', correct: false }
+        ],
+        theoreticalMethod: 'عند R = 150 Ω ، L = 4.2 mH ، C = 10 nF ، F = 20 kHz: نحسب XL = 2πLF = 528 Ω، و XC = 1/(2πCF) = 795.5 Ω، ثم Z نظري = √(150² + (528 − 795.5)²) = 306.6 Ω.',
+        practicalSteps: [
+          'وصل المقاومة والملف والمكثف والأميتر على التوالي مع مولد الذبذبات.',
+          'اضبط مولد الذبذبات على تدريج 1 kHz ثم على التردد الثابت 20 kHz.',
+          'اضبط الفولتميتر على تدريج 10 V وضعه على التوازي مع المجموعة (R و L و C معاً).',
+          'سجل قراءة الفولتميتر الكلية (V) وقراءة الأميتر (I بالملي أمبير).',
+          'احسب الممانعة العملية من العلاقة Z = V / I وقارنها بالممانعة النظرية.'
+        ],
+        defaultParams: { R: 150, L_mH: 4.2, C_nF: 10, Vsrc: 3.0 },
+        freqRange: { min: 10, max: 35, step: 1, initial: 20 },
+        hasGraph: false,
+        notebookRef: {
+          note: 'قيم الكراسة المرجعية (R = 150 Ω ، L = 4.2 mH ، C = 10 nF ، F = 20 kHz):',
+          XL: 528,
+          XC: 795.5,
+          Z_theo: 306.6,
+          V: 2.6,
+          I_mA: 13,
+          Z_prac: 200
+        }
+      },
+      3: {
+        id: 3,
+        shortTitle: '3. الرنين على التوالي',
+        title: 'تجربة رقم (3): دراسة دائرة الرنين الكهربي في حالة التوصيل على التوالي',
+        aim: 'تحديد قيمة التردد الذي تحدث عنده حالة الرنين (Fr) في دائرة RLC متصلة على التوالي.',
+        aimKeywords: ['التردد', 'الرنين', 'RLC', 'توالي', 'Fr'],
+        theory: 'دوائر التيار المتردد التي تحتوي على ملف ومكثف يمكن أن تحدث بها ظاهرة الرنين؛ وفي التوصيل على التوالي يحدث الرنين عندما تتساوى المفاعلة الحثية مع المفاعلة السعوية (XL = XC)، فتصبح الممانعة أقل ما يمكن (Z = R) ويكون التيار أكبر ما يمكن (Imax).',
+        theoryKeywords: ['ملف', 'مكثف', 'الرنين', 'XL', 'XC', 'أكبر', 'تيار'],
+        tools: ['board', 'resistor', 'coil', 'capacitor', 'voltmeter', 'ammeter', 'oscillator'],
+        laws: [
+          { id: 'fr_series', label: 'Fr = 1 / (2π √(L · C))', correct: true },
+          { id: 'cond_res', label: 'شرط الرنين: XL = XC', correct: true },
+          { id: 'irms_law', label: 'Irms = Imax / √2', correct: true },
+          { id: 'xl_vi', label: 'XL = VL / I  ،  XC = VC / I', correct: true },
+          { id: 'par_law', label: '1/Fr² = 4π²LC + 4π²LCL', correct: false }
+        ],
+        theoreticalMethod: 'عند L = 4.2 mH و C = 10 nF: نحسب التردد الرنيني النظري من القانون Fr = 1 / (2π √(LC)) = 24548.2 Hz ≈ 24.5 kHz، ونحسب القيمة الفعالة للتيار Irms = Imax / √2.',
+        practicalSteps: [
+          'وصل المقاومة والملف والمكثف والأميتر على التوالي مع مولد الذبذبات.',
+          'اضبط مولد الذبذبات على تدريج 1 kHz والفولتميتر على 10 V.',
+          'غيّر التردد تدريجياً (من 5 إلى 35 kHz) وسجل في كل مرة شدة التيار I وفرق جهد الملف VL وفرق جهد المكثف VC.',
+          'احسب XL = VL / I و XC = VC / I والفرق (XL − XC).',
+          'ارسم العلاقة البيانية بين I و F لتحديد Imax وتردد الرنين Fr، وكذلك العلاقة بين XL و XC مع F لتحديد نقطة التقاطع (XL = XC).'
+        ],
+        defaultParams: { R: 150, L_mH: 4.2, C_nF: 10, Vsrc: 2.25 },
+        freqRange: { min: 5, max: 40, step: 1, initial: 5 },
+        hasGraph: true,
+        graphConfig: {
+          xLabel: 'F (×10³ Hz)',
+          yLabel: 'I (mA)',
+          xMin: 0, xMax: 40, xStep: 5,
+          yMin: 0, yMax: 20, yStep: 3,
+          type: 'series_resonance',
+          resultLabel: 'تردد الرنين العملي Fr (kHz)',
+          resultUnit: 'kHz'
+        },
+        notebookRef: {
+          note: 'قيم الكراسة المرجعية (R = 150 Ω ، L = 4.2 mH ، C = 10 nF):',
+          rows: [
+            { F: 5, I: 8.0, VL: 1.0, VC: 13.0, XL: 125.0, XC: 1625.0, diff: -1500.0 },
+            { F: 10, I: 8.5, VL: 1.5, VC: 12.5, XL: 176.4, XC: 1470.5, diff: -1294.1 },
+            { F: 15, I: 11.0, VL: 3.0, VC: 12.0, XL: 272.7, XC: 1090.9, diff: -818.2 },
+            { F: 20, I: 13.0, VL: 5.0, VC: 10.5, XL: 384.6, XC: 807.6, diff: -423.0 },
+            { F: 25, I: 14.5, VL: 6.0, VC: 9.0, XL: 413.7, XC: 620.6, diff: -206.9 },
+            { F: 30, I: 15.0, VL: 7.0, VC: 7.0, XL: 466.7, XC: 466.6, diff: 0.0 },
+            { F: 35, I: 14.0, VL: 7.5, VC: 5.5, XL: 535.6, XC: 392.8, diff: 142.8 }
+          ],
+          theoFr: '24.5 kHz',
+          pracFr: '30 kHz (في الكراسة)',
+          Irms: '10.6 mA'
+        }
+      },
+      4: {
+        id: 4,
+        shortTitle: '4. الرنين على التوازي',
+        title: 'تجربة رقم (4): دراسة الرنين الكهربي في حالة التوصيل على التوازي',
+        aim: 'تعيين السعة الذاتية للملف (CL) وتعيين التردد المناسب لإحداث الرنين (Fr) في دائرة توازي.',
+        aimKeywords: ['السعة', 'الذاتية', 'للملف', 'CL', 'التردد', 'الرنين', 'توازي'],
+        theory: 'يحدث الرنين في حالة التوصيل على التوازي عندما يكون التيار الكلي في الدائرة أقل ما يمكن (Imin)، لأن الممانعة الكلية للدائرة المتوازية تصل إلى أكبر قيمة لها عند تردد الرنين.',
+        theoryKeywords: ['توازي', 'أقل', 'أصغر', 'تيار', 'رنين', 'ممانعة'],
+        tools: ['board', 'resistor', 'coil', 'capbox', 'ammeter', 'oscillator'],
+        laws: [
+          { id: 'par_eq', label: '1/Fr² = 4π² L C + 4π² L CL', correct: true },
+          { id: 'par_slope', label: 'L = Slope / (4π²)', correct: true },
+          { id: 'par_cl', label: 'الجزء المقطوع = 4π² L CL  ⇒  CL = Intercept / (4π² L)', correct: true },
+          { id: 'xl_ratio', label: 'XL = (VL / VR) × R', correct: false },
+          { id: 'irms_law', label: 'Irms = Imax / √2', correct: false }
+        ],
+        theoreticalMethod: 'من المعادلة الخطية 1/Fr² = 4π²LC + 4π²LCL: يكون الميل Slope = 4π²L ومنه نوجد معامل الحث الذاتي L = Slope / (4π²)، ومن الجزء المقطوع من محور الصادات (أو محور السينات السالب) نعين السعة الذاتية للملف CL.',
+        practicalSteps: [
+          'وصل المقاومة والملف على التوالي في فرع، ثم وصل معهما صندوق المكثفات على التوازي، ووصّل المجموعة بالتوالي مع الأميتر ومولد الذبذبات.',
+          'اضبط مولد الذبذبات على تدريج 1 kHz.',
+          'اختر قيمة للمكثف C من صندوق المكثفات (بدءاً من 1 nF حتى 7 nF).',
+          'غيّر تردد مولد الذبذبات حتى يصل التيار إلى أصغر قيمة ممكنة (Imin) وسجل هذا التردد (Fr).',
+          'كرر الخطوات مع تغيير قيمة C واحسب Fr² و 1/Fr².',
+          'ارسم علاقة بيانية بين 1/Fr² على المحور الرأسي و C على المحور الأفقي لحساب L و CL.'
+        ],
+        defaultParams: { R: 150, L_mH: 3.5, CL_nF: 0.8, C_nF: 1, Vsrc: 3.0 },
+        freqRange: { min: 20, max: 100, step: 1, initial: 40 },
+        hasGraph: true,
+        graphConfig: {
+          xLabel: 'C (×10⁻⁹ F)',
+          yLabel: '1/Fr² (×10⁻⁹ s²)',
+          xMin: -2, xMax: 8, xStep: 1,
+          yMin: 0, yMax: 1.4, yStep: 0.2,
+          type: 'parallel_resonance',
+          resultLabel: 'معامل الحث L (mH) والسعة الذاتية CL (nF)',
+          resultUnit: 'mH'
+        },
+        notebookRef: {
+          note: 'قيم الكراسة المرجعية (R = 150 Ω ، L = 3.5 mH):',
+          rows: [
+            { C: 1, Fr: 90, Fr2: 8.1, invFr2: 0.123 },
+            { C: 2, Fr: 60, Fr2: 3.6, invFr2: 0.277 },
+            { C: 3, Fr: 50, Fr2: 2.5, invFr2: 0.400 },
+            { C: 4, Fr: 45, Fr2: 2.025, invFr2: 0.490 },
+            { C: 5, Fr: 40, Fr2: 1.6, invFr2: 0.620 },
+            { C: 6, Fr: 35, Fr2: 1.22, invFr2: 0.800 },
+            { C: 7, Fr: 30, Fr2: 0.9, invFr2: 1.110 }
+          ],
+          slope: '0.13',
+          L_prac: '3.37 mH'
+        }
+      }
+    };
+
+    const ORAL_QUESTIONS = {
+      definitions: [
+        { term: 'المقاومة (R)', def: 'الممانعة التي يلقاها التيار الكهربي أثناء مروره خلال الموصلات.' },
+        { term: 'المفاعلة الحثية (XL)', def: 'الممانعة التي يلقاها التيار المتردد أثناء مروره في ملف بسبب حثه الذاتي. وتتناسب طردياً مع التردد (XL = 2πLF).' },
+        { term: 'المفاعلة السعوية (XC)', def: 'الممانعة التي يلقاها التيار المتردد أثناء مروره في مكثف بسبب سعته. وتتناسب عكسياً مع التردد (XC = 1 / 2πCF).' },
+        { term: 'الممانعة الكلية (Z)', def: 'المعاوقة التي يلقاها التيار المتردد أثناء مروره في دائرة RLC وهي مكافئ المقاومة والمفاعلة الحثية والمفاعلة السعوية.' },
+        { term: 'التردد (F)', def: 'هو عدد الذبذبات الكاملة في الثانية الواحدة.' },
+        { term: 'التيار المتردد (AC)', def: 'هو تيار متغير الشدة والاتجاه بصفة دورية.' }
+      ],
+      whyQuestions: [
+        {
+          q: 'علل: في الدائرة التي تحتوي مقاومة نقول للدائرة "مقاومة"، وفي حالة وجود مكثف أو ملف أو كليهما نقول أن للدائرة "ممانعة"؟',
+          a: 'لأن الملف أو المكثف ليس لهما مقاومات أومية نقية بل تتأثر قيمتهما بالتردد.'
+        },
+        {
+          q: 'علل: فرق الجهد الكلي في الدائرة لا يساوي المجموع الجبري لفروق الجهد؟',
+          a: 'بسبب اختلاف التيار وفرق الجهد في الطور.'
+        },
+        {
+          q: 'علل: الوصلة الثنائية في حالة التوصيل الأمامي يمر بها تيار أكبر من التوصيل العكسي؟',
+          a: 'لأن الجهد الحاجز يقل في التوصيل الأمامي ويزداد عند التوصيل الخلفي (العكسي)، وبالتالي فإن التيار أكبر في حالة التوصيل الأمامي.'
+        },
+        {
+          q: 'هل يمكن تطبيق قانون أوم على المكثف الكهربي والملف الكهربي ولماذا؟',
+          a: 'لا، حيث أن جميع عناصر دائرة التيار المتردد لا تكون مقاومات أومية نقية.'
+        },
+        {
+          q: 'هل يمكن تطبيق قانون أوم على الدايود (الوصلة الثنائية)؟',
+          a: 'لا، لأن الدايود من أشباه الموصلات ومقاومته متغيرة (علاقة غير خطية).'
+        },
+        {
+          q: 'هل يمكن استخدام دائرة رنين تحتوي على مكثف دون ملف؟',
+          a: 'لا، لأن شرط حدوث الرنين أن تتساوى المفاعلة الحثية مع المفاعلة السعوية (XL = XC).'
+        },
+        {
+          q: 'هل يمكن استخدام الرنين في الحياة العملية؟ وفي ماذا؟',
+          a: 'نعم، يُستخدم في أجهزة الراديو (التوليف واستقبال المحطات) وفي المجالات العسكرية.'
+        },
+        {
+          q: 'وضح الفرق بين دائرة الرنين على التوالي ودائرة الرنين على التوازي؟',
+          a: 'في التوصيل على التوالي: يكون تردد الرنين عند أكبر قيمة للتيار (Imax). في التوصيل على التوازي: يكون تردد الرنين عند أصغر قيمة للتيار (Imin).'
+        },
+        {
+          q: 'علل: يعمل الزنر في التوصيل العكسي والأمامي بخلاف الدايود العادي؟',
+          a: 'لأنه عند مرور تيار عكسي عالٍ ترتفع درجة حرارة الدايود مما يؤدي إلى تلفه، أما الزنر فيحافظ على درجة حرارته ويعمل في منطقة الانهيار دون أن يتلف.'
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const STATE = {
+      mode: 'train', // 'train' | 'exam'
+      activeView: 1, // 1, 2, 3, 4, or 'oral'
+      activeTab: 'theory', // 'theory' | 'lab' | 'table' | 'graph'
+      timerSeconds: 3600,
+      timerHandle: null,
+      examSubmitted: false,
+      oralRevealed: {},
+
+      // Per-experiment student state
+      expData: {
+        1: createExp1State(),
+        2: createExp2State(),
+        3: createExp3State(),
+        4: createExp4State()
+      }
+    };
+
+    function createExp1State() {
+      return {
+        aimText: '',
+        theoryText: '',
+        selectedTools: [],
+        selectedLaws: [],
+        showModel: false,
+        powerOn: true,
+        coilL: 3.5,
+        freq: 5,
+        probeTarget: 'R', // 'R' | 'L'
+        rows: [], // { F, VL, VR, userXL, checked }
+        graphTool: 'plot', // 'plot' | 'line' | 'slope'
+        graphPoints: [],
+        linePts: [],
+        slopePts: [],
+        showIdeal: false,
+        userSlope: '',
+        userL: '',
+        graphCheckMsg: ''
+      };
+    }
+
+    function createExp2State() {
+      return {
+        aimText: '',
+        theoryText: '',
+        selectedTools: [],
+        selectedLaws: [],
+        showModel: false,
+        powerOn: true,
+        coilL: 4.2,
+        freq: 20,
+        probeTarget: 'RLC',
+        measuredV: '',
+        measuredI: '',
+        userXL: '',
+        userXC: '',
+        userZTheo: '',
+        userZPrac: '',
+        calcChecked: false
+      };
+    }
+
+    function createExp3State() {
+      return {
+        aimText: '',
+        theoryText: '',
+        selectedTools: [],
+        selectedLaws: [],
+        showModel: false,
+        powerOn: true,
+        coilL: 4.2,
+        freq: 5,
+        probeTarget: 'L', // 'L' | 'C'
+        rows: [], // { F, I, VL, VC, userXL, userXC, userDiff }
+        graphSubView: 'I_F', // 'I_F' | 'XLXC_F'
+        graphTool: 'plot', // 'plot' | 'drop'
+        graphPointsI: [],
+        graphPointsXL: [],
+        graphPointsXC: [],
+        dropF: null,
+        showIdeal: false,
+        userFrTheo: '',
+        userFrPrac: '',
+        userIrms: '',
+        graphCheckMsg: ''
+      };
+    }
+
+    function createExp4State() {
+      return {
+        aimText: '',
+        theoryText: '',
+        selectedTools: [],
+        selectedLaws: [],
+        showModel: false,
+        powerOn: true,
+        coilL: 3.5,
+        capC: 1, // 1..7 nF
+        freq: 65,
+        rows: [], // { C, Fr, userFr2, userInvFr2 }
+        graphTool: 'plot', // 'plot' | 'line' | 'slope'
+        graphPoints: [],
+        linePts: [],
+        slopePts: [],
+        showIdeal: false,
+        userSlope: '',
+        userL: '',
+        userCL: '',
+        graphCheckMsg: ''
+      };
+    }
+
+    // =========================================================================
+    // 3. REALISTIC AC CIRCUIT PHYSICS ENGINE
+    // =========================================================================
+    function computeCircuitReadings(expId) {
+      const d = STATE.expData[expId];
+      if (!d.powerOn) {
+        return { I_mA: 0, VR: 0, VL: 0, VC: 0, Vtotal: 0, XL: 0, XC: 0, Z: 0, Vprobe: 0, isResonant: false };
+      }
+      const R = 150;
+      const L = d.coilL * 1e-3;
+      const F = d.freq * 1e3;
+      const omega = 2 * Math.PI * F;
+      const XL = omega * L;
+
+      if (expId === 1) {
+        const Vsrc = 3.0;
+        const Z = Math.sqrt(R * R + XL * XL);
+        const I = Vsrc / Z;
+        const VR = I * R;
+        const VL = I * XL;
+        const Vprobe = d.probeTarget === 'R' ? VR : VL;
+        return { I_mA: I * 1e3, VR, VL, VC: 0, Vtotal: Vsrc, XL, XC: 0, Z, Vprobe, isResonant: false };
+      }
+
+      if (expId === 2) {
+        const C = 10e-9;
+        const XC = 1 / (omega * C);
+        const Z = Math.sqrt(R * R + Math.pow(XL - XC, 2));
+        const Vsrc = 3.0;
+        const I = Vsrc / Z;
+        return { I_mA: I * 1e3, VR: I * R, VL: I * XL, VC: I * XC, Vtotal: Vsrc, XL, XC, Z, Vprobe: Vsrc, isResonant: Math.abs(XL - XC) < 25 };
+      }
+
+      if (expId === 3) {
+        const C = 10e-9;
+        const XC = 1 / (omega * C);
+        const Z = Math.sqrt(R * R + Math.pow(XL - XC, 2));
+        const Vsrc = 2.25; // Gives Imax = 15 mA at resonance (R=150) just like notebook!
+        const I = Vsrc / Z;
+        const VL = I * XL;
+        const VC = I * XC;
+        const Vprobe = d.probeTarget === 'L' ? VL : VC;
+        const Fr_true = 1 / (2 * Math.PI * Math.sqrt(L * C)) / 1e3;
+        return {
+          I_mA: I * 1e3, VR: I * R, VL, VC, Vtotal: Vsrc, XL, XC, Z, Vprobe,
+          isResonant: Math.abs(d.freq - Fr_true) <= 0.8,
+          Fr_true
+        };
+      }
+
+      if (expId === 4) {
+        // Parallel RLC with coil self-capacitance CL = 0.8 nF
+        const CL = 0.8e-9;
+        const Ctot = (d.capC * 1e-9) + CL;
+        // Admittance Y = 1/(R + j*w*L) + j*w*Ctot
+        const denom = R * R + XL * XL;
+        const G = R / denom;
+        const B = (omega * Ctot) - (XL / denom);
+        const Ymag = Math.sqrt(G * G + B * B);
+        const Z = 1 / Math.max(Ymag, 1e-9);
+        const Vsrc = 3.0;
+        const I = Vsrc * Ymag;
+        const Fr_true = 1 / (2 * Math.PI * Math.sqrt(L * Ctot)) / 1e3;
+        return {
+          I_mA: I * 1e3, VR: 0, VL: 0, VC: 0, Vtotal: Vsrc, XL, XC: 1 / (omega * Ctot), Z, Vprobe: Vsrc,
+          isResonant: Math.abs(d.freq - Fr_true) <= 1.2,
+          Fr_true
+        };
+      }
+      return { I_mA: 0, VR: 0, VL: 0, VC: 0, Vtotal: 0, XL: 0, XC: 0, Z: 0, Vprobe: 0, isResonant: false };
+    }
+
+    // =========================================================================
+    // 4. TOAST & TIMER HELPERS
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-700 text-white border-emerald-500',
+        warn: 'bg-amber-600 text-white border-amber-400',
+        error: 'bg-rose-700 text-white border-rose-500'
+      };
+      const el = document.createElement('div');
+      el.className = `toast-enter px-4 py-2.5 rounded-xl border shadow-lg text-xs font-bold flex items-center gap-2 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3400);
+    }
+
+    function startExamTimer() {
+      stopExamTimer();
+      STATE.timerSeconds = 3600;
+      updateTimerDisplay();
+      STATE.timerHandle = setInterval(() => {
+        if (STATE.timerSeconds > 0) {
+          STATE.timerSeconds--;
+          updateTimerDisplay();
+        } else {
+          stopExamTimer();
+          showToast('انتهى وقت الامتحان! جاري عرض التصحيح.', 'warn');
+          openGradeModal();
+        }
+      }, 1000);
+    }
+
+    function stopExamTimer() {
+      if (STATE.timerHandle) {
+        clearInterval(STATE.timerHandle);
+        STATE.timerHandle = null;
+      }
+    }
+
+    function updateTimerDisplay() {
+      const m = String(Math.floor(STATE.timerSeconds / 60)).padStart(2, '0');
+      const s = String(STATE.timerSeconds % 60).padStart(2, '0');
+      const el = document.getElementById('examTimerText');
+      if (el) el.textContent = `${m}:${s}`;
+    }
+
+    // =========================================================================
+    // 5. TOP NAVIGATION & MAIN RENDER
+    // =========================================================================
+    function renderHeaderControls() {
+      const btnTrain = document.getElementById('btnModeTrain');
+      const btnExam = document.getElementById('btnModeExam');
+      const timerBox = document.getElementById('examTimerBox');
+
+      if (STATE.mode === 'train') {
+        btnTrain.className = 'px-3 py-1.5 rounded-md text-xs font-bold bg-sky-500 text-slate-950 shadow';
+        btnExam.className = 'px-3 py-1.5 rounded-md text-xs font-bold text-slate-300 hover:text-white';
+        timerBox.classList.add('hidden');
+        timerBox.classList.remove('flex');
+      } else {
+        btnExam.className = 'px-3 py-1.5 rounded-md text-xs font-bold bg-rose-500 text-white shadow';
+        btnTrain.className = 'px-3 py-1.5 rounded-md text-xs font-bold text-slate-300 hover:text-white';
+        timerBox.classList.remove('hidden');
+        timerBox.classList.add('flex');
+      }
+
+      // Experiment Nav Bar
+      const nav = document.getElementById('expNavBar');
+      const items = [
+        { key: 1, label: EXPERIMENTS[1].shortTitle, icon: 'waves' },
+        { key: 2, label: EXPERIMENTS[2].shortTitle, icon: 'git-merge' },
+        { key: 3, label: EXPERIMENTS[3].shortTitle, icon: 'trending-up' },
+        { key: 4, label: EXPERIMENTS[4].shortTitle, icon: 'git-branch' },
+        { key: 'oral', label: 'بنك أسئلة الشفوي (علل وتعريفات)', icon: 'book-open' }
+      ];
+      nav.innerHTML = items.map(it => {
+        const active = STATE.activeView === it.key;
+        const cls = active
+          ? 'bg-amber-400 text-slate-950 shadow font-extrabold'
+          : 'bg-slate-700/70 text-slate-200 hover:bg-slate-700 font-semibold';
+        return `<button type="button" data-exp-nav="${it.key}" class="shrink-0 px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition ${cls}">
+          <i data-lucide="${it.icon}" class="w-3.5 h-3.5"></i>
+          <span>${it.label}</span>
+        </button>`;
+      }).join('');
+
+      nav.querySelectorAll('[data-exp-nav]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-exp-nav');
+          STATE.activeView = val === 'oral' ? 'oral' : Number(val);
+          STATE.examSubmitted = false;
+          renderAll();
+        });
+      });
+    }
+
+    function renderExpHeader() {
+      const headerCard = document.getElementById('expHeaderCard');
+      const badge = document.getElementById('expBadge');
+      const modeBadge = document.getElementById('modeStatusBadge');
+      const titleEl = document.getElementById('expTitle');
+      const tabsBar = document.getElementById('innerTabsBar');
+
+      if (STATE.activeView === 'oral') {
+        badge.textContent = 'مراجعة الشفوي';
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-900';
+        modeBadge.textContent = 'من صفحات كراسة العملي';
+        titleEl.textContent = 'بنك المفاهيم وأسئلة "علل" المتكررة في امتحان العملي';
+        tabsBar.innerHTML = '';
+        return;
+      }
+
+      const exp = EXPERIMENTS[STATE.activeView];
+      badge.textContent = `تجربة رقم ${exp.id}`;
+      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900';
+      modeBadge.textContent = STATE.mode === 'train' ? 'وضع التدريب (التلميحات مفعّلة)' : 'وضع الامتحان الحقيقي (بدون تلميحات)';
+      modeBadge.className = STATE.mode === 'train'
+        ? 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-900'
+        : 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-900';
+      titleEl.textContent = exp.title;
+
+      const tabs = [
+        { id: 'theory', label: '1. النظري والقوانين', icon: 'file-text' },
+        { id: 'lab', label: '2. المعمل التفاعلي', icon: 'sliders' },
+        { id: 'table', label: '3. الجدول والحسابات', icon: 'table-2' },
+        { id: 'graph', label: exp.hasGraph ? '4. ورقة الرسم البياني' : '4. مخطط المتجهات (لا يوجد رسم)', icon: 'line-chart' }
+      ];
+      tabsBar.innerHTML = tabs.map(t => {
+        const active = STATE.activeTab === t.id;
+        const cls = active
+          ? 'bg-slate-900 text-white shadow'
+          : 'bg-slate-100 text-slate-700 hover:bg-slate-200';
+        return `<button type="button" data-inner-tab="${t.id}" class="px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${cls}">
+          <i data-lucide="${t.icon}" class="w-3.5 h-3.5"></i>
+          <span>${t.label}</span>
+        </button>`;
+      }).join('');
+
+      tabsBar.querySelectorAll('[data-inner-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          STATE.activeTab = btn.getAttribute('data-inner-tab');
+          renderMainContent();
+          renderExpHeader();
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+    }
+
+    function renderMainContent() {
+      const container = document.getElementById('mainContentArea');
+      if (STATE.activeView === 'oral') {
+        renderOralBank(container);
+      } else if (STATE.activeTab === 'theory') {
+        renderTheoryTab(container, STATE.activeView);
+      } else if (STATE.activeTab === 'lab') {
+        renderLabTab(container, STATE.activeView);
+      } else if (STATE.activeTab === 'table') {
+        renderTableTab(container, STATE.activeView);
+      } else if (STATE.activeTab === 'graph') {
+        renderGraphTab(container, STATE.activeView);
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderAll() {
+      renderHeaderControls();
+      renderExpHeader();
+      renderMainContent();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 6. TAB 1: THEORY, APPARATUS, LAWS, THEORETICAL & PRACTICAL STEPS
+    // =========================================================================
+    function renderTheoryTab(container, expId) {
+      const exp = EXPERIMENTS[expId];
+      const d = STATE.expData[expId];
+      const canShowHints = STATE.mode === 'train' || STATE.examSubmitted;
+
+      container.innerHTML = `
+        <div class="exam-paper rounded-2xl shadow-sm p-4 sm:p-6 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-3">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900">ورقة الإجابة النظرية — نموذج الامتحان العملي</h3>
+              <p class="text-xs text-slate-600">اكتب الغرض والنظرية، واختر الأدوات والقوانين الصحيحة كما يُطلب في ورقة الامتحان.</p>
+            </div>
+            ${canShowHints ? `
+              <button type="button" id="btnToggleModel" class="px-3 py-1.5 rounded-lg text-xs font-bold ${d.showModel ? 'bg-amber-600 text-white' : 'bg-amber-100 text-amber-900 hover:bg-amber-200'} transition">
+                ${d.showModel ? 'إخفاء الإجابة النموذجية' : 'إظهار الإجابة النموذجية (تدريب)'}
+              </button>
+            ` : `<span class="text-xs font-bold text-rose-700 bg-rose-50 px-3 py-1 rounded-lg border border-rose-200">الإجابات النموذجية مخفية في وضع الامتحان</span>`}
+          </div>
+
+          <!-- 1. Aim & Theory -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-white/90 rounded-xl border border-slate-200 p-4 space-y-2">
+              <label class="block text-sm font-extrabold text-slate-800">أولاً: الغرض من التجربة</label>
+              <textarea id="inpAim" rows="3" placeholder="اكتب الغرض من التجربة هنا..." class="w-full rounded-lg border border-slate-300 p-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">${escapeHtml(d.aimText)}</textarea>
+              ${d.showModel && canShowHints ? `<div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900"><strong>النموذجي:</strong> ${exp.aim}</div>` : ''}
+            </div>
+
+            <div class="bg-white/90 rounded-xl border border-slate-200 p-4 space-y-2">
+              <label class="block text-sm font-extrabold text-slate-800">ثانياً: نظرية التجربة</label>
+              <textarea id="inpTheory" rows="3" placeholder="اشرح الفكرة العلمية ونظرية التجربة..." class="w-full rounded-lg border border-slate-300 p-2.5 text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">${escapeHtml(d.theoryText)}</textarea>
+              ${d.showModel && canShowHints ? `<div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900"><strong>النموذجي:</strong> ${exp.theory}</div>` : ''}
+            </div>
+          </div>
+
+          <!-- 2. Apparatus Picker -->
+          <div class="bg-white/90 rounded-xl border border-slate-200 p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-sm font-extrabold text-slate-800">ثالثاً: الأدوات المستخدمة (اختر أدوات هذه التجربة فقط من دولاب المعمل)</h4>
+                <p class="text-xs text-slate-500">تم اختيار <span id="toolsCountBadge" class="font-bold text-slate-900">${d.selectedTools.length}</span> أداة</p>
+              </div>
+              ${canShowHints ? `<button type="button" id="btnAutoTools" class="text-xs font-bold text-sky-700 hover:underline">تحديد الأدوات الصحيحة</button>` : ''}
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2" id="toolsGrid">
+              ${ALL_LAB_TOOLS.map(t => {
+                const picked = d.selectedTools.includes(t.id);
+                const isCorrect = exp.tools.includes(t.id);
+                let style = picked ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100';
+                if (d.showModel && canShowHints) {
+                  if (isCorrect && picked) style = 'bg-emerald-600 text-white border-emerald-700';
+                  else if (isCorrect && !picked) style = 'bg-amber-50 text-amber-900 border-amber-400 border-dashed';
+                  else if (!isCorrect && picked) style = 'bg-rose-600 text-white border-rose-700';
+                }
+                return `<button type="button" data-tool-id="${t.id}" class="p-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 text-right transition ${style}">
+                  <i data-lucide="${t.icon}" class="w-4 h-4 shrink-0"></i>
+                  <span>${t.name}</span>
+                </button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- 3. Laws Selection -->
+          <div class="bg-white/90 rounded-xl border border-slate-200 p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-sm font-extrabold text-slate-800">رابعاً: القوانين المستخدمة في التجربة (اختر القوانين الصحيحة)</h4>
+              ${canShowHints ? `<button type="button" id="btnAutoLaws" class="text-xs font-bold text-sky-700 hover:underline">تحديد القوانين الصحيحة</button>` : ''}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="lawsGrid">
+              ${exp.laws.map(l => {
+                const picked = d.selectedLaws.includes(l.id);
+                let style = picked ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100';
+                if (d.showModel && canShowHints) {
+                  if (l.correct && picked) style = 'bg-emerald-600 text-white border-emerald-700';
+                  else if (l.correct && !picked) style = 'bg-amber-50 text-amber-900 border-amber-400 border-dashed';
+                  else if (!l.correct && picked) style = 'bg-rose-600 text-white border-rose-700';
+                }
+                return `<button type="button" data-law-id="${l.id}" class="p-3 rounded-xl border text-sm font-bold flex items-center justify-between transition ${style}">
+                  <span class="math-ltr text-sm sm:text-base">${l.label}</span>
+                  <span class="text-xs px-2 py-0.5 rounded bg-black/10">${picked ? 'مُختار' : 'اختر'}</span>
+                </button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- 4. Theoretical & Practical Procedure -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-white/90 rounded-xl border border-slate-200 p-4 space-y-2">
+              <h4 class="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="calculator" class="w-4 h-4 text-indigo-600"></i>
+                <span>خامساً: الطريقة النظرية</span>
+              </h4>
+              <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">${exp.theoreticalMethod}</p>
+            </div>
+
+            <div class="bg-white/90 rounded-xl border border-slate-200 p-4 space-y-2">
+              <h4 class="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="list-ordered" class="w-4 h-4 text-emerald-600"></i>
+                <span>سادساً: الطريقة العملية (خطوات العمل)</span>
+              </h4>
+              <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700">
+                ${exp.practicalSteps.map(s => `<li>${s}</li>`).join('')}
+              </ol>
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-2">
+            <button type="button" id="btnGoToLab" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm flex items-center gap-2 shadow transition">
+              <span>الانتقال إلى المعمل التفاعلي (توصيل الدائرة والقياس)</span>
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `;
+
+      // Bind listeners
+      document.getElementById('inpAim').addEventListener('input', e => { d.aimText = e.target.value; });
+      document.getElementById('inpTheory').addEventListener('input', e => { d.theoryText = e.target.value; });
+
+      const btnModel = document.getElementById('btnToggleModel');
+      if (btnModel) {
+        btnModel.addEventListener('click', () => {
+          d.showModel = !d.showModel;
+          renderTheoryTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      }
+
+      const btnAutoTools = document.getElementById('btnAutoTools');
+      if (btnAutoTools) {
+        btnAutoTools.addEventListener('click', () => {
+          d.selectedTools = [...exp.tools];
+          showToast('تم تحديد الأدوات الصحيحة للتجربة.', 'success');
+          renderTheoryTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      }
+
+      const btnAutoLaws = document.getElementById('btnAutoLaws');
+      if (btnAutoLaws) {
+        btnAutoLaws.addEventListener('click', () => {
+          d.selectedLaws = exp.laws.filter(l => l.correct).map(l => l.id);
+          showToast('تم تحديد القوانين الصحيحة للتجربة.', 'success');
+          renderTheoryTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      }
+
+      container.querySelectorAll('[data-tool-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tid = btn.getAttribute('data-tool-id');
+          if (d.selectedTools.includes(tid)) {
+            d.selectedTools = d.selectedTools.filter(x => x !== tid);
+          } else {
+            d.selectedTools.push(tid);
+          }
+          renderTheoryTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      container.querySelectorAll('[data-law-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const lid = btn.getAttribute('data-law-id');
+          if (d.selectedLaws.includes(lid)) {
+            d.selectedLaws = d.selectedLaws.filter(x => x !== lid);
+          } else {
+            d.selectedLaws.push(lid);
+          }
+          renderTheoryTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      document.getElementById('btnGoToLab').addEventListener('click', () => {
+        STATE.activeTab = 'lab';
+        renderAll();
+      });
+    }
+
+    // =========================================================================
+    // 7. TAB 2: INTERACTIVE LAB WORKBENCH (SVG CIRCUIT + LIVE METERS)
+    // =========================================================================
+    function renderLabTab(container, expId) {
+      const exp = EXPERIMENTS[expId];
+      const d = STATE.expData[expId];
+      const r = computeCircuitReadings(expId);
+
+      // Build analog meter angle helper (-60deg to +60deg)
+      const vScaleMax = expId === 3 ? 15 : 10;
+      const iScaleMax = 25;
+      const vAngle = -60 + Math.min(1, r.Vprobe / vScaleMax) * 120;
+      const iAngle = -60 + Math.min(1, r.I_mA / iScaleMax) * 120;
+
+      const probeControls = expId === 1 ? `
+        <div class="bg-slate-800 rounded-xl p-3 border border-slate-700">
+          <div class="text-xs font-bold text-slate-300 mb-2">أطراف الفولتميتر (انقل المجس بيدك):</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-probe="R" class="py-2 px-3 rounded-lg text-xs font-bold transition ${d.probeTarget === 'R' ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'}">
+              توازي مع المقاومة (VR)
+            </button>
+            <button type="button" data-probe="L" class="py-2 px-3 rounded-lg text-xs font-bold transition ${d.probeTarget === 'L' ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'}">
+              توازي مع الملف (VL)
+            </button>
+          </div>
+        </div>
+      ` : expId === 3 ? `
+        <div class="bg-slate-800 rounded-xl p-3 border border-slate-700">
+          <div class="text-xs font-bold text-slate-300 mb-2">أطراف الفولتميتر (انقل المجس بيدك):</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-probe="L" class="py-2 px-3 rounded-lg text-xs font-bold transition ${d.probeTarget === 'L' ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'}">
+              توازي مع الملف (VL)
+            </button>
+            <button type="button" data-probe="C" class="py-2 px-3 rounded-lg text-xs font-bold transition ${d.probeTarget === 'C' ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'}">
+              توازي مع المكثف (VC)
+            </button>
+          </div>
+        </div>
+      ` : expId === 4 ? `
+        <div class="bg-slate-800 rounded-xl p-3 border border-slate-700">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-300">صندوق المكثفات (اختر C):</span>
+            <span class="text-xs font-mono font-bold text-amber-300 math-ltr">${d.capC} nF</span>
+          </div>
+          <div class="grid grid-cols-7 gap-1">
+            ${[1, 2, 3, 4, 5, 6, 7].map(val => `
+              <button type="button" data-cap="${val}" class="py-1.5 rounded-lg text-xs font-extrabold transition ${d.capC === val ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'}">
+                ${val}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      ` : `
+        <div class="bg-slate-800 rounded-xl p-3 border border-slate-700 text-xs text-slate-300">
+          الفولتميتر متصل على التوازي مع المجموعة الكلية (<span class="math-ltr font-bold text-amber-300">R + L + C</span>) لقياس الجهد الكلي <span class="math-ltr font-bold">V</span>.
+        </div>
+      `;
+
+      const resonanceHint = (expId === 3 || expId === 4) && r.isResonant ? `
+        <div class="px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400 text-emerald-200 text-xs font-bold flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-emerald-300 shrink-0"></i>
+          <span>${expId === 3 ? 'وصلت لحالة الرنين على التوالي! التيار عند أعلى قيمة (Imax).' : 'وصلت لحالة الرنين على التوازي! التيار عند أصغر قيمة (Imin).'}</span>
+        </div>
+      ` : '';
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Left/Main: Interactive SVG Circuit Board -->
+          <div class="lg:col-span-7 bg-slate-900 rounded-2xl p-4 border border-slate-700 shadow-lg flex flex-col justify-between gap-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full ${d.powerOn ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}"></span>
+                <h3 class="text-sm font-extrabold text-white">لوحة التوصيل الكهربية (الدائرة العملية)</h3>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400">اختر الملف:</span>
+                <button type="button" data-coil="3.5" class="px-2.5 py-1 rounded-lg text-xs font-bold ${d.coilL === 3.5 ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">3.5 mH</button>
+                <button type="button" data-coil="4.2" class="px-2.5 py-1 rounded-lg text-xs font-bold ${d.coilL === 4.2 ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">4.2 mH</button>
+              </div>
+            </div>
+
+            <!-- SVG Circuit Diagram -->
+            <div class="bg-slate-950 rounded-xl border border-slate-800 p-3 flex items-center justify-center overflow-hidden">
+              ${buildCircuitSVG(expId, d, r)}
+            </div>
+
+            ${resonanceHint}
+
+            <!-- Record Reading Action Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-800/80 rounded-xl p-3 border border-slate-700">
+              <div class="text-xs text-slate-300">
+                ${expId === 2
+                  ? 'اضبط التردد على <strong class="text-amber-300">20 kHz</strong> ثم اضغط تسجيل القراءة لحساب الممانعة العملية.'
+                  : `القراءات المسجلة في جدولك حتى الآن: <strong class="text-amber-300 text-sm">${d.rows.length}</strong> قراءة`}
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btnRecordReading" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shadow transition">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                  <span>سجّل القراءة في الجدول</span>
+                </button>
+                <button type="button" id="btnGoToTable" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs flex items-center gap-1.5 transition">
+                  <span>عرض الجدول</span>
+                  <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Oscillator & Measuring Instruments -->
+          <div class="lg:col-span-5 bg-slate-900 rounded-2xl p-4 border border-slate-700 shadow-lg space-y-4">
+            <!-- Oscillator Panel -->
+            <div class="bg-slate-800 rounded-xl p-3.5 border border-slate-700 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="radio" class="w-4 h-4 text-amber-400"></i>
+                  <span class="text-xs font-extrabold text-white">مولد الذبذبات (Oscillator × 1 kHz)</span>
+                </div>
+                <button type="button" id="btnPowerToggle" class="px-3 py-1 rounded-full text-xs font-extrabold transition ${d.powerOn ? 'bg-emerald-500 text-slate-950' : 'bg-rose-600 text-white'}">
+                  ${d.powerOn ? 'ON تشغيل' : 'OFF إيقاف'}
+                </button>
+              </div>
+
+              <div class="lcd-amber rounded-lg px-3 py-2 flex items-center justify-between">
+                <span class="text-xs opacity-75">FREQ</span>
+                <span id="oscFreqReadout" class="text-xl font-black math-ltr">${d.freq.toFixed(0)} kHz</span>
+              </div>
+
+              <div class="space-y-1">
+                <input type="range" dir="ltr" style="touch-action:none" id="freqSlider" min="${exp.freqRange.min}" max="${exp.freqRange.max}" step="${exp.freqRange.step}" value="${d.freq}" class="w-full accent-amber-400 cursor-pointer" />
+                <div class="flex justify-between text-[11px] text-slate-400 math-ltr">
+                  <span>${exp.freqRange.min} kHz</span>
+                  <span>${Math.round((exp.freqRange.min + exp.freqRange.max)/2)} kHz</span>
+                  <span>${exp.freqRange.max} kHz</span>
+                </div>
+              </div>
+
+              <!-- Quick Step Buttons -->
+              <div class="flex items-center justify-center gap-2">
+                <button type="button" id="btnFreqMinus" class="math-ltr px-3 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">- 1 kHz</button>
+                <button type="button" id="btnFreqPlus" class="math-ltr px-3 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">+ 1 kHz</button>
+                ${expId === 2 ? `<button type="button" id="btnFreq20" class="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-bold">ضبط 20 kHz</button>` : ''}
+              </div>
+            </div>
+
+            <!-- Probe / CapBox Controls -->
+            ${probeControls}
+
+            <!-- Live Analog + Digital Meters -->
+            <div class="grid grid-cols-2 gap-3">
+              <!-- Voltmeter -->
+              <div class="bg-slate-800 rounded-xl p-3 border border-slate-700 text-center space-y-2 ${expId === 4 ? 'opacity-60' : ''}">
+                <div class="text-xs font-extrabold text-amber-300">الفولتميتر (AC ${vScaleMax}V)</div>
+                ${buildAnalogDial(vAngle, 'V', vScaleMax)}
+                <div class="lcd-display rounded-lg py-1.5 px-2 text-base font-black math-ltr">
+                  ${expId === 4 ? '---' : r.Vprobe.toFixed(2) + ' V'}
+                </div>
+                <div class="text-[11px] text-slate-400">
+                  ${expId === 1 ? (d.probeTarget === 'R' ? 'يقيس VR' : 'يقيس VL')
+                    : expId === 3 ? (d.probeTarget === 'L' ? 'يقيس VL' : 'يقيس VC')
+                    : expId === 2 ? 'يقيس V الكلي' : 'غير مطلوب هنا'}
+                </div>
+              </div>
+
+              <!-- Ammeter -->
+              <div class="bg-slate-800 rounded-xl p-3 border border-slate-700 text-center space-y-2">
+                <div class="text-xs font-extrabold text-emerald-300">الأميتر (AC mA)</div>
+                ${buildAnalogDial(iAngle, 'mA', iScaleMax)}
+                <div class="lcd-display rounded-lg py-1.5 px-2 text-base font-black math-ltr">
+                  ${r.I_mA.toFixed(2)} mA
+                </div>
+                <div class="text-[11px] text-slate-400">شدة التيار الكلي I</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Bind Lab Listeners
+      document.getElementById('btnPowerToggle').addEventListener('click', () => {
+        d.powerOn = !d.powerOn;
+        renderLabTab(container, expId);
+        if (window.lucide) lucide.createIcons();
+      });
+
+      // The whole lab re-renders on every change, which used to drop the slider mid-drag.
+      // Dragging is handled by pointer position so it survives the re-render.
+      let sliderDragging = false;
+      const freqFromX = (clientX) => {
+        const el = document.getElementById('freqSlider');
+        const rc = el.getBoundingClientRect();
+        const t = Math.min(1, Math.max(0, (clientX - rc.left) / rc.width));
+        const step = exp.freqRange.step;
+        const v = exp.freqRange.min + Math.round(t * (exp.freqRange.max - exp.freqRange.min) / step) * step;
+        return Math.min(exp.freqRange.max, Math.max(exp.freqRange.min, v));
+      };
+      const freqSliderEl = document.getElementById('freqSlider');
+      freqSliderEl.addEventListener('mousedown', e => e.preventDefault());
+      freqSliderEl.addEventListener('pointerdown', e => {
+        sliderDragging = true;
+        const apply = ev => {
+          const v = freqFromX(ev.clientX);
+          if (v !== d.freq) {
+            d.freq = v;
+            renderLabTab(container, expId);
+            if (window.lucide) lucide.createIcons();
+          }
+        };
+        const stop = () => {
+          sliderDragging = false;
+          window.removeEventListener('pointermove', apply);
+          window.removeEventListener('pointerup', stop);
+          window.removeEventListener('pointercancel', stop);
+        };
+        window.addEventListener('pointermove', apply);
+        window.addEventListener('pointerup', stop);
+        window.addEventListener('pointercancel', stop);
+        apply(e);
+      });
+      freqSliderEl.addEventListener('input', e => {
+        if (sliderDragging) return;
+        d.freq = Number(e.target.value);
+        renderLabTab(container, expId);
+        document.getElementById('freqSlider').focus();
+        if (window.lucide) lucide.createIcons();
+      });
+
+      document.getElementById('btnFreqMinus').addEventListener('click', () => {
+        d.freq = Math.max(exp.freqRange.min, d.freq - 1);
+        renderLabTab(container, expId);
+        if (window.lucide) lucide.createIcons();
+      });
+
+      document.getElementById('btnFreqPlus').addEventListener('click', () => {
+        d.freq = Math.min(exp.freqRange.max, d.freq + 1);
+        renderLabTab(container, expId);
+        if (window.lucide) lucide.createIcons();
+      });
+
+      const btnFreq20 = document.getElementById('btnFreq20');
+      if (btnFreq20) {
+        btnFreq20.addEventListener('click', () => {
+          d.freq = 20;
+          renderLabTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      }
+
+      container.querySelectorAll('[data-coil]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          d.coilL = Number(btn.getAttribute('data-coil'));
+          showToast(`تم تركيب ملف ${d.coilL} mH على البوردة.`, 'info');
+          renderLabTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      container.querySelectorAll('[data-probe]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          d.probeTarget = btn.getAttribute('data-probe');
+          renderLabTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      container.querySelectorAll('[data-cap]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          d.capC = Number(btn.getAttribute('data-cap'));
+          renderLabTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      document.getElementById('btnRecordReading').addEventListener('click', () => {
+        if (!d.powerOn) {
+          showToast('شغّل مولد الذبذبات (ON) أولاً قبل تسجيل القراءة!', 'warn');
+          return;
+        }
+        recordCurrentReading(expId);
+        renderLabTab(container, expId);
+        if (window.lucide) lucide.createIcons();
+      });
+
+      document.getElementById('btnGoToTable').addEventListener('click', () => {
+        STATE.activeTab = 'table';
+        renderAll();
+      });
+    }
+
+    function recordCurrentReading(expId) {
+      const d = STATE.expData[expId];
+      const r = computeCircuitReadings(expId);
+
+      if (expId === 1) {
+        const existing = d.rows.find(row => row.F === d.freq);
+        if (existing) {
+          existing.VL = Number(r.VL.toFixed(2));
+          existing.VR = Number(r.VR.toFixed(2));
+          showToast(`تم تحديث قراءة التردد ${d.freq} kHz في الجدول.`, 'info');
+        } else {
+          d.rows.push({ F: d.freq, VL: Number(r.VL.toFixed(2)), VR: Number(r.VR.toFixed(2)), userXL: '' });
+          d.rows.sort((a, b) => a.F - b.F);
+          showToast(`تم تسجيل قراءة F = ${d.freq} kHz (VL=${r.VL.toFixed(2)}V, VR=${r.VR.toFixed(2)}V).`, 'success');
+        }
+      } else if (expId === 2) {
+        d.measuredV = r.Vtotal.toFixed(2);
+        d.measuredI = r.I_mA.toFixed(2);
+        showToast(`تم تسجيل القراءة: V = ${d.measuredV} V ، I = ${d.measuredI} mA عند F = ${d.freq} kHz.`, 'success');
+      } else if (expId === 3) {
+        const existing = d.rows.find(row => row.F === d.freq);
+        if (existing) {
+          existing.I = Number(r.I_mA.toFixed(2));
+          existing.VL = Number(r.VL.toFixed(2));
+          existing.VC = Number(r.VC.toFixed(2));
+          showToast(`تم تحديث قراءة التردد ${d.freq} kHz.`, 'info');
+        } else {
+          d.rows.push({
+            F: d.freq,
+            I: Number(r.I_mA.toFixed(2)),
+            VL: Number(r.VL.toFixed(2)),
+            VC: Number(r.VC.toFixed(2)),
+            userXL: '', userXC: '', userDiff: ''
+          });
+          d.rows.sort((a, b) => a.F - b.F);
+          showToast(`تم تسجيل قراءة F = ${d.freq} kHz (I=${r.I_mA.toFixed(2)} mA).`, 'success');
+        }
+      } else if (expId === 4) {
+        const existing = d.rows.find(row => row.C === d.capC);
+        if (existing) {
+          existing.Fr = d.freq;
+          showToast(`تم تحديث تردد الرنين للمكثف C = ${d.capC} nF إلى ${d.freq} kHz.`, 'info');
+        } else {
+          d.rows.push({ C: d.capC, Fr: d.freq, userFr2: '', userInvFr2: '' });
+          d.rows.sort((a, b) => a.C - b.C);
+          showToast(`تم تسجيل C = ${d.capC} nF مع Fr = ${d.freq} kHz.`, 'success');
+        }
+      }
+    }
+
+    function buildAnalogDial(angleDeg, unit, maxVal) {
+      return `
+        <svg viewBox="0 0 120 72" class="w-full max-w-[140px] mx-auto">
+          <path d="M 14 62 A 48 48 0 0 1 106 62" fill="none" stroke="#334155" stroke-width="8" stroke-linecap="round"/>
+          <path d="M 14 62 A 48 48 0 0 1 106 62" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="2 6"/>
+          <text x="12" y="50" fill="#94a3b8" font-size="8" font-family="monospace">0</text>
+          <text x="54" y="14" fill="#94a3b8" font-size="8" font-family="monospace">${maxVal/2}</text>
+          <text x="96" y="50" fill="#94a3b8" font-size="8" font-family="monospace">${maxVal}</text>
+          <g transform="translate(60, 62) rotate(${angleDeg})">
+            <line x1="0" y1="0" x2="0" y2="-44" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+          </g>
+          <circle cx="60" cy="62" r="4.5" fill="#e2e8f0"/>
+          <text x="60" y="50" text-anchor="middle" fill="#64748b" font-size="8" font-weight="bold">${unit}</text>
+        </svg>
+      `;
+    }
+
+    function buildCircuitSVG(expId, d, r) {
+      const flowSpeed = r.I_mA > 0.2 ? Math.max(0.25, 4.5 / Math.max(r.I_mA, 1)).toFixed(2) + 's' : '0s';
+      const flowClass = d.powerOn && r.I_mA > 0.05 ? 'current-flow' : '';
+      const wireColor = d.powerOn ? '#38bdf8' : '#475569';
+
+      if (expId === 1) {
+        // Series RL with Voltmeter probe on L or R
+        const probeX1 = d.probeTarget === 'L' ? 95 : 235;
+        const probeX2 = d.probeTarget === 'L' ? 195 : 335;
+        return `
+          <svg viewBox="0 0 460 230" class="w-full max-w-lg h-auto" style="--flow-speed:${flowSpeed}">
+            <!-- Main Loop -->
+            <rect x="60" y="55" width="340" height="125" rx="10" fill="none" stroke="${wireColor}" stroke-width="3" class="${flowClass}"/>
+            <!-- Coil L -->
+            <rect x="95" y="42" width="100" height="26" fill="#0f172a"/>
+            <path d="M 95 55 Q 107 32 120 55 Q 132 32 145 55 Q 157 32 170 55 Q 182 32 195 55" fill="none" stroke="#fbbf24" stroke-width="3.5"/>
+            <text x="145" y="30" text-anchor="middle" fill="#fbbf24" font-size="12" font-weight="bold">L = ${d.coilL} mH</text>
+            <!-- Resistor R -->
+            <rect x="235" y="42" width="100" height="26" fill="#0f172a"/>
+            <polyline points="235,55 245,43 260,67 275,43 290,67 305,43 320,67 335,55" fill="none" stroke="#34d399" stroke-width="3"/>
+            <text x="285" y="30" text-anchor="middle" fill="#34d399" font-size="12" font-weight="bold">R = 150 Ω</text>
+            <!-- Ammeter A -->
+            <circle cx="400" cy="118" r="20" fill="#1e293b" stroke="#34d399" stroke-width="2.5"/>
+            <text x="400" y="123" text-anchor="middle" fill="#34d399" font-size="14" font-weight="bold">A</text>
+            <!-- Oscillator Source -->
+            <circle cx="230" cy="180" r="22" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/>
+            <path d="M 218 180 Q 224 168 230 180 T 242 180" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
+            <text x="230" y="218" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="bold">Oscillator (${d.freq} kHz)</text>
+            <!-- Voltmeter Parallel Connection -->
+            <polyline points="${probeX1},55 ${probeX1},118 ${probeX2},118 ${probeX2},55" fill="none" stroke="#f43f5e" stroke-width="2.2" stroke-dasharray="4 3"/>
+            <circle cx="${(probeX1+probeX2)/2}" cy="118" r="17" fill="#1e293b" stroke="#f43f5e" stroke-width="2.5"/>
+            <text x="${(probeX1+probeX2)/2}" y="123" text-anchor="middle" fill="#fb7185" font-size="13" font-weight="bold">V</text>
+            <circle cx="${probeX1}" cy="55" r="4" fill="#f43f5e"/>
+            <circle cx="${probeX2}" cy="55" r="4" fill="#f43f5e"/>
+          </svg>
+        `;
+      }
+
+      if (expId === 2 || expId === 3) {
+        const probeX1 = expId === 2 ? 75 : (d.probeTarget === 'L' ? 85 : 300);
+        const probeX2 = expId === 2 ? 375 : (d.probeTarget === 'L' ? 165 : 360);
+        return `
+          <svg viewBox="0 0 460 230" class="w-full max-w-lg h-auto" style="--flow-speed:${flowSpeed}">
+            <rect x="55" y="55" width="350" height="125" rx="10" fill="none" stroke="${wireColor}" stroke-width="3" class="${flowClass}"/>
+            <!-- Coil L -->
+            <rect x="85" y="42" width="80" height="26" fill="#0f172a"/>
+            <path d="M 85 55 Q 95 34 105 55 Q 115 34 125 55 Q 135 34 145 55 Q 155 34 165 55" fill="none" stroke="#fbbf24" stroke-width="3"/>
+            <text x="125" y="30" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="bold">L = ${d.coilL} mH</text>
+            <!-- Resistor R -->
+            <rect x="190" y="42" width="85" height="26" fill="#0f172a"/>
+            <polyline points="190,55 200,43 212,67 224,43 236,67 248,43 260,67 275,55" fill="none" stroke="#34d399" stroke-width="3"/>
+            <text x="232" y="30" text-anchor="middle" fill="#34d399" font-size="11" font-weight="bold">R = 150 Ω</text>
+            <!-- Capacitor C -->
+            <rect x="305" y="38" width="46" height="34" fill="#0f172a"/>
+            <line x1="305" y1="55" x2="322" y2="55" stroke="${wireColor}" stroke-width="3"/>
+            <line x1="322" y1="38" x2="322" y2="72" stroke="#a78bfa" stroke-width="3.5"/>
+            <line x1="334" y1="38" x2="334" y2="72" stroke="#a78bfa" stroke-width="3.5"/>
+            <line x1="334" y1="55" x2="351" y2="55" stroke="${wireColor}" stroke-width="3"/>
+            <text x="328" y="28" text-anchor="middle" fill="#c4b5fd" font-size="11" font-weight="bold">C = 10 nF</text>
+            <!-- Ammeter A -->
+            <circle cx="405" cy="118" r="19" fill="#1e293b" stroke="#34d399" stroke-width="2.5"/>
+            <text x="405" y="123" text-anchor="middle" fill="#34d399" font-size="13" font-weight="bold">A</text>
+            <!-- Oscillator -->
+            <circle cx="230" cy="180" r="21" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/>
+            <path d="M 218 180 Q 224 168 230 180 T 242 180" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
+            <text x="230" y="218" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="bold">Oscillator (${d.freq} kHz)</text>
+            <!-- Voltmeter -->
+            <polyline points="${probeX1},55 ${probeX1},118 ${probeX2},118 ${probeX2},55" fill="none" stroke="#f43f5e" stroke-width="2.2" stroke-dasharray="4 3"/>
+            <circle cx="${(probeX1+probeX2)/2}" cy="118" r="17" fill="#1e293b" stroke="#f43f5e" stroke-width="2.5"/>
+            <text x="${(probeX1+probeX2)/2}" y="123" text-anchor="middle" fill="#fb7185" font-size="13" font-weight="bold">V</text>
+            <circle cx="${probeX1}" cy="55" r="4" fill="#f43f5e"/>
+            <circle cx="${probeX2}" cy="55" r="4" fill="#f43f5e"/>
+          </svg>
+        `;
+      }
+
+      // Exp 4: Parallel RLC
+      return `
+        <svg viewBox="0 0 460 235" class="w-full max-w-lg h-auto" style="--flow-speed:${flowSpeed}">
+          <!-- Outer Loop -->
+          <rect x="65" y="45" width="330" height="145" rx="10" fill="none" stroke="${wireColor}" stroke-width="3" class="${flowClass}"/>
+          <!-- Middle Parallel Branch for Variable Capacitor -->
+          <line x1="65" y1="115" x2="340" y2="115" stroke="${wireColor}" stroke-width="3" class="${flowClass}"/>
+          <line x1="340" y1="45" x2="340" y2="115" stroke="${wireColor}" stroke-width="3"/>
+          <circle cx="65" cy="115" r="4" fill="#38bdf8"/>
+          <circle cx="340" cy="45" r="4" fill="#38bdf8"/>
+          <!-- Upper Branch: R + L -->
+          <rect x="95" y="33" width="85" height="24" fill="#0f172a"/>
+          <polyline points="95,45 105,35 117,55 129,35 141,55 153,35 165,55 180,45" fill="none" stroke="#34d399" stroke-width="3"/>
+          <text x="137" y="24" text-anchor="middle" fill="#34d399" font-size="11" font-weight="bold">R = 150 Ω</text>
+          <rect x="215" y="33" width="90" height="24" fill="#0f172a"/>
+          <path d="M 215 45 Q 226 24 237 45 Q 248 24 260 45 Q 271 24 282 45 Q 293 24 305 45" fill="none" stroke="#fbbf24" stroke-width="3"/>
+          <text x="260" y="24" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="bold">L = ${d.coilL} mH</text>
+          <!-- Parallel Branch: Variable Capacitor Box -->
+          <rect x="178" y="96" width="52" height="38" fill="#0f172a"/>
+          <line x1="178" y1="115" x2="196" y2="115" stroke="${wireColor}" stroke-width="3"/>
+          <line x1="196" y1="98" x2="196" y2="132" stroke="#a78bfa" stroke-width="3.5"/>
+          <line x1="210" y1="98" x2="210" y2="132" stroke="#a78bfa" stroke-width="3.5"/>
+          <line x1="210" y1="115" x2="230" y2="115" stroke="${wireColor}" stroke-width="3"/>
+          <line x1="186" y1="133" x2="222" y2="97" stroke="#f472b6" stroke-width="2"/>
+          <text x="203" y="148" text-anchor="middle" fill="#c4b5fd" font-size="11" font-weight="bold">C متغير = ${d.capC} nF</text>
+          <!-- Ammeter A -->
+          <circle cx="395" cy="118" r="19" fill="#1e293b" stroke="#34d399" stroke-width="2.5"/>
+          <text x="395" y="123" text-anchor="middle" fill="#34d399" font-size="13" font-weight="bold">A</text>
+          <!-- Oscillator -->
+          <circle cx="230" cy="190" r="20" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/>
+          <path d="M 218 190 Q 224 179 230 190 T 242 190" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
+          <text x="230" y="226" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="bold">Oscillator (${d.freq} kHz)</text>
+        </svg>
+      `;
+    }
+
+    // =========================================================================
+    // 8. TAB 3: DATA TABLE & PRACTICAL/THEORETICAL CALCULATIONS
+    // =========================================================================
+    function renderTableTab(container, expId) {
+      const exp = EXPERIMENTS[expId];
+      const d = STATE.expData[expId];
+      const canShowHints = STATE.mode === 'train' || STATE.examSubmitted;
+
+      if (expId === 2) {
+        renderExp2CalcSheet(container, exp, d, canShowHints);
+        return;
+      }
+
+      let headers = '';
+      let rowsHtml = '';
+
+      if (expId === 1) {
+        headers = `
+          <th class="p-2.5">F (×10³ Hz)</th>
+          <th class="p-2.5">VL (V)</th>
+          <th class="p-2.5">VR (V)</th>
+          <th class="p-2.5">احسب XL = (VL/VR)×150 (Ω)</th>
+          <th class="p-2.5">الحالة</th>
+          <th class="p-2.5">حذف</th>
+        `;
+        rowsHtml = d.rows.map((row, idx) => {
+          const expected = (row.VL / Math.max(row.VR, 0.01)) * 150;
+          const userVal = parseFloat(row.userXL);
+          const ok = !isNaN(userVal) && Math.abs(userVal - expected) <= Math.max(12, expected * 0.06);
+          const status = row.userXL === '' ? '<span class="text-slate-400">أدخل الناتج</span>'
+            : ok ? '<span class="text-emerald-700 font-bold">✓ صحيح</span>'
+            : `<span class="text-rose-600 font-bold">✗ راجع (${canShowHints ? expected.toFixed(1) : 'خطأ'})</span>`;
+          return `
+            <tr class="border-t border-slate-200 text-center">
+              <td class="p-2 font-bold math-ltr">${row.F}</td>
+              <td class="p-2 math-ltr">${row.VL}</td>
+              <td class="p-2 math-ltr">${row.VR}</td>
+              <td class="p-2"><input type="number" step="0.1" data-row-idx="${idx}" data-field="userXL" value="${row.userXL}" placeholder="احسب XL" class="w-28 text-center rounded-lg border border-slate-300 px-2 py-1 text-xs math-ltr"/></td>
+              <td class="p-2 text-xs">${status}</td>
+              <td class="p-2"><button type="button" data-del-row="${idx}" class="text-rose-500 hover:text-rose-700 text-xs font-bold">✕</button></td>
+            </tr>
+          `;
+        }).join('');
+      } else if (expId === 3) {
+        headers = `
+          <th class="p-2">F (kHz)</th>
+          <th class="p-2">I (mA)</th>
+          <th class="p-2">VL (V)</th>
+          <th class="p-2">VC (V)</th>
+          <th class="p-2">XL = VL/I (Ω)</th>
+          <th class="p-2">XC = VC/I (Ω)</th>
+          <th class="p-2">XL − XC (Ω)</th>
+          <th class="p-2">حذف</th>
+        `;
+        rowsHtml = d.rows.map((row, idx) => {
+          const I_A = Math.max(row.I * 1e-3, 1e-6);
+          const expXL = row.VL / I_A;
+          const expXC = row.VC / I_A;
+          const expDiff = expXL - expXC;
+          const okXL = row.userXL !== '' && Math.abs(parseFloat(row.userXL) - expXL) <= Math.max(15, expXL * 0.05);
+          const okXC = row.userXC !== '' && Math.abs(parseFloat(row.userXC) - expXC) <= Math.max(15, expXC * 0.05);
+          const okDf = row.userDiff !== '' && Math.abs(parseFloat(row.userDiff) - expDiff) <= 25;
+          return `
+            <tr class="border-t border-slate-200 text-center text-xs">
+              <td class="p-2 font-bold math-ltr">${row.F}</td>
+              <td class="p-2 math-ltr">${row.I}</td>
+              <td class="p-2 math-ltr">${row.VL}</td>
+              <td class="p-2 math-ltr">${row.VC}</td>
+              <td class="p-1.5"><input type="number" step="0.1" data-row-idx="${idx}" data-field="userXL" value="${row.userXL}" class="w-20 text-center rounded border px-1.5 py-1 math-ltr ${row.userXL === '' ? 'border-slate-300' : okXL ? 'border-emerald-500 bg-emerald-50' : 'border-rose-400 bg-rose-50'}"/></td>
+              <td class="p-1.5"><input type="number" step="0.1" data-row-idx="${idx}" data-field="userXC" value="${row.userXC}" class="w-20 text-center rounded border px-1.5 py-1 math-ltr ${row.userXC === '' ? 'border-slate-300' : okXC ? 'border-emerald-500 bg-emerald-50' : 'border-rose-400 bg-rose-50'}"/></td>
+              <td class="p-1.5"><input type="number" step="0.1" data-row-idx="${idx}" data-field="userDiff" value="${row.userDiff}" class="w-20 text-center rounded border px-1.5 py-1 math-ltr ${row.userDiff === '' ? 'border-slate-300' : okDf ? 'border-emerald-500 bg-emerald-50' : 'border-rose-400 bg-rose-50'}"/></td>
+              <td class="p-2"><button type="button" data-del-row="${idx}" class="text-rose-500 font-bold">✕</button></td>
+            </tr>
+          `;
+        }).join('');
+      } else if (expId === 4) {
+        headers = `
+          <th class="p-2.5">C (×10⁻⁹ F)</th>
+          <th class="p-2.5">Fr (×10³ Hz)</th>
+          <th class="p-2.5">Fr² (×10⁹ Hz²)</th>
+          <th class="p-2.5">1/Fr² (×10⁻⁹ s²)</th>
+          <th class="p-2.5">حذف</th>
+        `;
+        rowsHtml = d.rows.map((row, idx) => {
+          const expFr2 = (row.Fr * row.Fr) / 1000; // (Fr*1e3)^2 = Fr^2 * 1e6 = (Fr^2/1000) * 1e9
+          const expInv = 1 / Math.max(expFr2, 1e-6);
+          const ok1 = row.userFr2 !== '' && Math.abs(parseFloat(row.userFr2) - expFr2) <= Math.max(0.15, expFr2 * 0.06);
+          const ok2 = row.userInvFr2 !== '' && Math.abs(parseFloat(row.userInvFr2) - expInv) <= Math.max(0.04, expInv * 0.08);
+          return `
+            <tr class="border-t border-slate-200 text-center text-xs">
+              <td class="p-2 font-bold math-ltr">${row.C}</td>
+              <td class="p-2 font-bold math-ltr">${row.Fr}</td>
+              <td class="p-2"><input type="number" step="0.01" data-row-idx="${idx}" data-field="userFr2" value="${row.userFr2}" placeholder="Fr²" class="w-24 text-center rounded border px-2 py-1 math-ltr ${row.userFr2 === '' ? 'border-slate-300' : ok1 ? 'border-emerald-500 bg-emerald-50' : 'border-rose-400 bg-rose-50'}"/></td>
+              <td class="p-2"><input type="number" step="0.001" data-row-idx="${idx}" data-field="userInvFr2" value="${row.userInvFr2}" placeholder="1/Fr²" class="w-24 text-center rounded border px-2 py-1 math-ltr ${row.userInvFr2 === '' ? 'border-slate-300' : ok2 ? 'border-emerald-500 bg-emerald-50' : 'border-rose-400 bg-rose-50'}"/></td>
+              <td class="p-2"><button type="button" data-del-row="${idx}" class="text-rose-500 font-bold">✕</button></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">جدول النتائج العملية والحسابات</h3>
+              <p class="text-xs text-slate-500">احسب الأعمدة المشتقة بيدك (الآلة الحاسبة) كما في الامتحان، أو عد للمعمل لتسجيل قراءات إضافية.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${canShowHints ? `
+                <button type="button" id="btnAutoCalcTable" class="px-3 py-1.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-bold">إكمال الحسابات تلقائياً</button>
+                <button type="button" id="btnLoadNotebookRef" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">تحميل جدول الكراسة المرجعي</button>
+              ` : ''}
+              <button type="button" id="btnClearTable" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">مسح الجدول</button>
+            </div>
+          </div>
+
+          ${d.rows.length === 0 ? `
+            <div class="p-8 text-center rounded-xl border-2 border-dashed border-slate-200 space-y-3">
+              <p class="text-sm font-bold text-slate-600">الجدول فارغ حالياً — اذهب إلى المعمل التفاعلي وسجّل 5 قراءات على الأقل!</p>
+              <div class="flex justify-center gap-2">
+                <button type="button" id="btnBackToLabEmpty" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold">العودة للمعمل التفاعلي</button>
+                ${canShowHints ? `<button type="button" id="btnLoadNotebookRefEmpty" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">تحميل جدول الكراسة للتدريب</button>` : ''}
+              </div>
+            </div>
+          ` : `
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-sm">
+                <thead class="bg-slate-900 text-white text-xs">
+                  <tr>${headers}</tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" id="btnGoToGraph" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm flex items-center gap-2 shadow transition">
+                <span>الانتقال إلى ورقة الرسم البياني</span>
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              </button>
+            </div>
+          `}
+        </div>
+      `;
+
+      // Bind inputs
+      container.querySelectorAll('[data-row-idx]').forEach(inp => {
+        inp.addEventListener('change', e => {
+          const idx = Number(e.target.getAttribute('data-row-idx'));
+          const field = e.target.getAttribute('data-field');
+          d.rows[idx][field] = e.target.value;
+          // Re-render after focus has moved, then put focus back on the field the user tapped next
+          // (otherwise tabbing/tapping to the next cell drops it and the typed number is lost).
+          const nextEl = () => document.activeElement;
+          setTimeout(() => {
+            const a = nextEl();
+            const isCell = a && a.dataset && a.dataset.rowIdx !== undefined && a.dataset.field;
+            const key = isCell ? [a.dataset.rowIdx, a.dataset.field] : null;
+            const doRender = () => {
+              renderTableTab(container, expId);
+              if (window.lucide) lucide.createIcons();
+              if (key) {
+                const q = container.querySelector(`[data-row-idx="${key[0]}"][data-field="${key[1]}"]`);
+                if (q) q.focus();
+              }
+            };
+            // if the user moved to a button (e.g. delete), wait so their tap is not swallowed
+            if (isCell || !a || a === document.body) doRender(); else setTimeout(doRender, 350);
+          }, 0);
+        });
+      });
+
+      container.querySelectorAll('[data-del-row]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-del-row'));
+          d.rows.splice(idx, 1);
+          renderTableTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      const loadRef = () => {
+        if (expId === 1) {
+          d.rows = exp.notebookRef.rows.map(r => ({ F: r.F, VL: r.VL, VR: r.VR, userXL: String(r.XL) }));
+        } else if (expId === 3) {
+          d.rows = exp.notebookRef.rows.map(r => ({
+            F: r.F, I: r.I, VL: r.VL, VC: r.VC,
+            userXL: String(r.XL), userXC: String(r.XC), userDiff: String(r.diff)
+          }));
+        } else if (expId === 4) {
+          d.rows = exp.notebookRef.rows.map(r => ({
+            C: r.C, Fr: r.Fr, userFr2: String(r.Fr2), userInvFr2: String(r.invFr2)
+          }));
+        }
+        showToast('تم تحميل جدول الكراسة المرجعي.', 'success');
+        renderTableTab(container, expId);
+        if (window.lucide) lucide.createIcons();
+      };
+
+      const btnRef = document.getElementById('btnLoadNotebookRef');
+      if (btnRef) btnRef.addEventListener('click', loadRef);
+      const btnRefEmpty = document.getElementById('btnLoadNotebookRefEmpty');
+      if (btnRefEmpty) btnRefEmpty.addEventListener('click', loadRef);
+
+      const btnAutoCalc = document.getElementById('btnAutoCalcTable');
+      if (btnAutoCalc) {
+        btnAutoCalc.addEventListener('click', () => {
+          if (expId === 1) {
+            d.rows.forEach(r => { r.userXL = ((r.VL / Math.max(r.VR, 0.01)) * 150).toFixed(1); });
+          } else if (expId === 3) {
+            d.rows.forEach(r => {
+              const I_A = Math.max(r.I * 1e-3, 1e-6);
+              const xl = r.VL / I_A, xc = r.VC / I_A;
+              r.userXL = xl.toFixed(1);
+              r.userXC = xc.toFixed(1);
+              r.userDiff = (xl - xc).toFixed(1);
+            });
+          } else if (expId === 4) {
+            d.rows.forEach(r => {
+              const fr2 = (r.Fr * r.Fr) / 1000;
+              r.userFr2 = fr2.toFixed(3);
+              r.userInvFr2 = (1 / Math.max(fr2, 1e-6)).toFixed(3);
+            });
+          }
+          showToast('تم حساب الأعمدة المشتقة.', 'success');
+          renderTableTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      }
+
+      document.getElementById('btnClearTable').addEventListener('click', () => {
+        d.rows = [];
+        renderTableTab(container, expId);
+        if (window.lucide) lucide.createIcons();
+      });
+
+      const btnBackLab = document.getElementById('btnBackToLabEmpty');
+      if (btnBackLab) btnBackLab.addEventListener('click', () => { STATE.activeTab = 'lab'; renderAll(); });
+      const btnGoGraph = document.getElementById('btnGoToGraph');
+      if (btnGoGraph) btnGoGraph.addEventListener('click', () => { STATE.activeTab = 'graph'; renderAll(); });
+    }
+
+    function renderExp2CalcSheet(container, exp, d, canShowHints) {
+      const F = d.freq * 1e3;
+      const L = d.coilL * 1e-3;
+      const C = 10e-9;
+      const R = 150;
+      const trueXL = 2 * Math.PI * F * L;
+      const trueXC = 1 / (2 * Math.PI * F * C);
+      const trueZTheo = Math.sqrt(R * R + Math.pow(trueXL - trueXC, 2));
+      const trueZPrac = d.measuredV && d.measuredI ? parseFloat(d.measuredV) / (parseFloat(d.measuredI) * 1e-3) : null;
+
+      const checkVal = (userStr, target, tol = 0.06) => {
+        if (!d.calcChecked || userStr === '') return '';
+        const v = parseFloat(userStr);
+        if (isNaN(v)) return 'border-rose-500 bg-rose-50';
+        return Math.abs(v - target) <= Math.max(8, target * tol) ? 'border-emerald-500 bg-emerald-50' : 'border-rose-500 bg-rose-50';
+      };
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">حساب الممانعة الكلية (الطريقة النظرية vs الطريقة العملية)</h3>
+              <p class="text-xs text-slate-500">في هذه التجربة لا يوجد جدول أو رسم بياني — المطلوب حساب Z نظرياً وعملياً والمقارنة بينهما.</p>
+            </div>
+            ${canShowHints ? `
+              <button type="button" id="btnFillExp2Ref" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">
+                ملء مثال الكراسة المرجعي (F=20 kHz)
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Theoretical Method -->
+            <div class="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
+              <h4 class="text-sm font-extrabold text-indigo-950">أولاً: الطريقة النظرية</h4>
+              <div class="text-xs text-slate-700 bg-white rounded-lg p-2.5 border border-indigo-100 math-ltr">
+                R = 150 Ω , L = ${d.coilL} mH , C = 10 nF , F = ${d.freq} kHz
+              </div>
+              <div class="space-y-2.5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">1) المفاعلة الحثية <span class="math-ltr">XL = 2π L F</span> (Ω):</label>
+                  <input id="e2XL" type="number" step="0.1" value="${d.userXL}" class="w-full rounded-lg border px-3 py-2 text-sm math-ltr ${checkVal(d.userXL, trueXL)}" placeholder="أدخل XL بالأوم"/>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">2) المفاعلة السعوية <span class="math-ltr">XC = 1 / (2π C F)</span> (Ω):</label>
+                  <input id="e2XC" type="number" step="0.1" value="${d.userXC}" class="w-full rounded-lg border px-3 py-2 text-sm math-ltr ${checkVal(d.userXC, trueXC)}" placeholder="أدخل XC بالأوم"/>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">3) الممانعة النظرية <span class="math-ltr">Z = √(R² + (XL − XC)²)</span> (Ω):</label>
+                  <input id="e2ZTheo" type="number" step="0.1" value="${d.userZTheo}" class="w-full rounded-lg border px-3 py-2 text-sm math-ltr ${checkVal(d.userZTheo, trueZTheo)}" placeholder="أدخل Z النظري بالأوم"/>
+                </div>
+              </div>
+            </div>
+
+            <!-- Practical Method -->
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+              <h4 class="text-sm font-extrabold text-emerald-950">ثانياً: الطريقة العملية (من قراءات المعمل)</h4>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">قراءة الفولتميتر V (V):</label>
+                  <input id="e2V" type="number" step="0.01" value="${d.measuredV}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm math-ltr" placeholder="مثلاً 3.00"/>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">قراءة الأميتر I (mA):</label>
+                  <input id="e2I" type="number" step="0.01" value="${d.measuredI}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm math-ltr" placeholder="مثلاً 9.78"/>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">الممانعة العملية <span class="math-ltr">Z = V / (I × 10⁻³)</span> (Ω):</label>
+                <input id="e2ZPrac" type="number" step="0.1" value="${d.userZPrac}" class="w-full rounded-lg border px-3 py-2 text-sm math-ltr ${trueZPrac ? checkVal(d.userZPrac, trueZPrac) : 'border-slate-300'}" placeholder="أدخل Z العملي بالأوم"/>
+              </div>
+              ${d.calcChecked && canShowHints ? `
+                <div class="p-3 rounded-lg bg-white border border-emerald-200 text-xs space-y-1">
+                  <div><strong>القيم الدقيقة عند F = ${d.freq} kHz:</strong></div>
+                  <div class="math-ltr">XL = ${trueXL.toFixed(1)} Ω | XC = ${trueXC.toFixed(1)} Ω | Z_theo = ${trueZTheo.toFixed(1)} Ω</div>
+                  ${trueZPrac ? `<div class="math-ltr">Z_prac = ${trueZPrac.toFixed(1)} Ω</div>` : ''}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap justify-between items-center gap-2 pt-2">
+            <button type="button" id="btnCheckExp2" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">
+              التحقق من حساباتي
+            </button>
+            <button type="button" id="btnExp2Phasor" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5">
+              <span>عرض مخطط المتجهات الطورية (Phasor)</span>
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('e2XL').addEventListener('input', e => { d.userXL = e.target.value; });
+      document.getElementById('e2XC').addEventListener('input', e => { d.userXC = e.target.value; });
+      document.getElementById('e2ZTheo').addEventListener('input', e => { d.userZTheo = e.target.value; });
+      document.getElementById('e2V').addEventListener('input', e => { d.measuredV = e.target.value; });
+      document.getElementById('e2I').addEventListener('input', e => { d.measuredI = e.target.value; });
+      document.getElementById('e2ZPrac').addEventListener('input', e => { d.userZPrac = e.target.value; });
+
+      document.getElementById('btnCheckExp2').addEventListener('click', () => {
+        d.calcChecked = true;
+        showToast('تم فحص الحسابات النظرية والعملية.', 'info');
+        renderExp2CalcSheet(container, exp, d, canShowHints);
+        if (window.lucide) lucide.createIcons();
+      });
+
+      const btnRef = document.getElementById('btnFillExp2Ref');
+      if (btnRef) {
+        btnRef.addEventListener('click', () => {
+          d.coilL = 4.2;
+          d.freq = 20;
+          d.userXL = '528';
+          d.userXC = '795.5';
+          d.userZTheo = '306.6';
+          d.measuredV = '2.6';
+          d.measuredI = '13';
+          d.userZPrac = '200';
+          d.calcChecked = true;
+          showToast('تم ملء أرقام الكراسة المرجعية (التجربة 2).', 'success');
+          renderExp2CalcSheet(container, exp, d, canShowHints);
+          if (window.lucide) lucide.createIcons();
+        });
+      }
+
+      document.getElementById('btnExp2Phasor').addEventListener('click', () => {
+        STATE.activeTab = 'graph';
+        renderAll();
+      });
+    }
+
+    // =========================================================================
+    // 9. TAB 4: AUTHENTIC MILLIMETER EXAM GRAPH PAPER (<canvas>)
+    // =========================================================================
+    function renderGraphTab(container, expId) {
+      const exp = EXPERIMENTS[expId];
+      const d = STATE.expData[expId];
+      const canShowHints = STATE.mode === 'train' || STATE.examSubmitted;
+
+      if (expId === 2) {
+        // Exp 2 has no graph in exam — show interactive Phasor Diagram
+        const r = computeCircuitReadings(2);
+        const netX = r.XL - r.XC;
+        const maxAxis = Math.max(r.XL, r.XC, 300);
+        const scale = 95 / maxAxis;
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-950 font-bold">
+              ملاحظة الامتحان: في التجربة رقم (2) لا يُطلب رسم بياني ولا جدول، وإنما مقارنة الممانعة النظرية بالعملية فقط. هذا المخطط الطوري التفاعلي لمساعدتك على فهم سبب معادلة فيثاغورس للممانعة.
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+              <div class="bg-slate-950 rounded-xl p-4 flex justify-center">
+                <svg viewBox="0 0 280 260" class="w-full max-w-xs">
+                  <line x1="60" y1="130" x2="255" y2="130" stroke="#475569" stroke-width="1.5"/>
+                  <line x1="60" y1="20" x2="60" y2="240" stroke="#475569" stroke-width="1.5"/>
+                  <!-- R vector -->
+                  <line x1="60" y1="130" x2="${60 + 150*scale*2.2}" y2="130" stroke="#34d399" stroke-width="3.5"/>
+                  <text x="${60 + 75*scale*2.2}" y="122" fill="#34d399" font-size="11" font-weight="bold">R = 150 Ω</text>
+                  <!-- XL vector up -->
+                  <line x1="60" y1="130" x2="60" y2="${130 - r.XL*scale}" stroke="#fbbf24" stroke-width="3"/>
+                  <text x="68" y="${130 - r.XL*scale + 10}" fill="#fbbf24" font-size="10" font-weight="bold">XL = ${r.XL.toFixed(0)} Ω</text>
+                  <!-- XC vector down -->
+                  <line x1="60" y1="130" x2="60" y2="${130 + r.XC*scale}" stroke="#a78bfa" stroke-width="3"/>
+                  <text x="68" y="${130 + r.XC*scale - 4}" fill="#c4b5fd" font-size="10" font-weight="bold">XC = ${r.XC.toFixed(0)} Ω</text>
+                  <!-- Resultant Z -->
+                  <line x1="60" y1="130" x2="${60 + 150*scale*2.2}" y2="${130 - netX*scale}" stroke="#f43f5e" stroke-width="3.5"/>
+                  <line x1="${60 + 150*scale*2.2}" y1="130" x2="${60 + 150*scale*2.2}" y2="${130 - netX*scale}" stroke="#f43f5e" stroke-dasharray="4 3" stroke-width="1.5"/>
+                  <text x="${65 + 150*scale*2.2}" y="${130 - netX*scale}" fill="#fb7185" font-size="11" font-weight="bold">Z = ${r.Z.toFixed(1)} Ω</text>
+                </svg>
+              </div>
+              <div class="space-y-2 text-sm text-slate-700">
+                <p>عند التردد الحالي <strong class="math-ltr">${d.freq} kHz</strong> وملف <strong class="math-ltr">${d.coilL} mH</strong>:</p>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs math-ltr">
+                  <div>XL = ${r.XL.toFixed(1)} Ω</div>
+                  <div>XC = ${r.XC.toFixed(1)} Ω</div>
+                  <div>XL − XC = ${(r.XL - r.XC).toFixed(1)} Ω</div>
+                  <div class="font-bold text-rose-700">Z = √(150² + (${(r.XL - r.XC).toFixed(1)})²) = ${r.Z.toFixed(1)} Ω</div>
+                </div>
+                <p class="text-xs text-slate-500">الدائرة لها خواص ${netX > 0 ? 'حثية (XL > XC)' : netX < 0 ? 'سعوية (XC > XL)' : 'أومية (رنين)'}.</p>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Build toolbar for Exp 1, 3, 4
+      const subViewButtons = expId === 3 ? `
+        <div class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
+          <button type="button" data-subview="I_F" class="px-3 py-1 rounded-md text-xs font-bold ${d.graphSubView === 'I_F' ? 'bg-slate-900 text-white' : 'text-slate-700'}">رسم (1): I مع F (منحنى الرنين)</button>
+          <button type="button" data-subview="XLXC_F" class="px-3 py-1 rounded-md text-xs font-bold ${d.graphSubView === 'XLXC_F' ? 'bg-slate-900 text-white' : 'text-slate-700'}">رسم (2): XL و XC مع F</button>
+        </div>
+      ` : '';
+
+      const toolsList = (expId === 1 || expId === 4) ? [
+        { id: 'plot', label: 'توقيع نقطة (×)', icon: 'crosshair' },
+        { id: 'line', label: 'رسم الخط بالمسطرة', icon: 'ruler' },
+        { id: 'slope', label: 'مثلث الميل (Slope)', icon: 'triangle' }
+      ] : [
+        { id: 'plot', label: d.graphSubView === 'I_F' ? 'توقيع نقطة (F, I)' : 'توقيع نقطة XL/XC', icon: 'crosshair' },
+        { id: 'drop', label: 'إسقاط عمود الرنين (Fr)', icon: 'arrow-down-to-line' }
+      ];
+
+      const resultInputsHtml = expId === 1 ? `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الميل المحسوب <span class="math-ltr">Slope = ΔXL / ΔF</span> (Ω/kHz):</label>
+            <input id="inpGraphSlope" type="number" step="0.01" value="${d.userSlope}" placeholder="مثلاً 22.0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm math-ltr"/>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">معامل الحث العملي <span class="math-ltr">L = Slope / 2π</span> (mH):</label>
+            <input id="inpGraphL" type="number" step="0.01" value="${d.userL}" placeholder="مثلاً 3.5" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm math-ltr"/>
+          </div>
+        </div>
+      ` : expId === 3 ? `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">التردد الرنيني النظري <span class="math-ltr">Fr</span> (kHz):</label>
+            <input id="inpFrTheo" type="number" step="0.1" value="${d.userFrTheo}" placeholder="مثلاً 24.5" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm math-ltr"/>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">التردد الرنيني العملي من الرسم (kHz):</label>
+            <input id="inpFrPrac" type="number" step="0.1" value="${d.userFrPrac}" placeholder="من إسقاط القمة" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm math-ltr"/>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">التيار الفعال <span class="math-ltr">Irms = Imax/√2</span> (mA):</label>
+            <input id="inpIrms" type="number" step="0.1" value="${d.userIrms}" placeholder="مثلاً 10.6" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm math-ltr"/>
+          </div>
+        </div>
+      ` : `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الميل <span class="math-ltr">Slope = Δ(1/Fr²)/ΔC</span>:</label>
+            <input id="inpGraphSlope" type="number" step="0.001" value="${d.userSlope}" placeholder="مثلاً 0.138" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm math-ltr"/>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الحث الذاتي <span class="math-ltr">L = Slope / 4π²</span> (mH):</label>
+            <input id="inpGraphL" type="number" step="0.01" value="${d.userL}" placeholder="مثلاً 3.5" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm math-ltr"/>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">السعة الذاتية للملف <span class="math-ltr">CL</span> (nF):</label>
+            <input id="inpGraphCL" type="number" step="0.01" value="${d.userCL}" placeholder="من الجزء المقطوع" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm math-ltr"/>
+          </div>
+        </div>
+      `;
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">ورقة الرسم البياني (قالب الامتحان المليمتري)</h3>
+              <p class="text-xs text-slate-500">اضغط مباشرة على الورقة لتوقيع نقاط جدولك بيدك، ثم استخدم المسطرة ومثلث الميل لاستخراج النتيجة النهائية.</p>
+            </div>
+            ${subViewButtons}
+          </div>
+
+          <!-- Drawing Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+            <div class="flex flex-wrap gap-1.5">
+              ${toolsList.map(t => `
+                <button type="button" data-gtool="${t.id}" class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${d.graphTool === t.id ? 'bg-emerald-700 text-white shadow' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'}">
+                  <i data-lucide="${t.icon}" class="w-3.5 h-3.5"></i>
+                  <span>${t.label}</span>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${canShowHints ? `
+                <button type="button" id="btnAutoPlot" class="px-2.5 py-1.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-bold">توقيع نقاط الجدول</button>
+                <button type="button" id="btnToggleIdeal" class="px-2.5 py-1.5 rounded-lg ${d.showIdeal ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-900'} text-xs font-bold">المنحنى النظري</button>
+              ` : ''}
+              <button type="button" id="btnUndoGraph" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">تراجع</button>
+              <button type="button" id="btnClearGraph" class="px-2.5 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold">مسح الورقة</button>
+              <button type="button" id="btnExportPNG" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>حفظ PNG</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Cursor Readout + Graph Canvas -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs text-slate-600 px-1">
+              <span id="graphInstructionText" class="font-bold text-emerald-800"></span>
+              <span id="cursorCoordText" class="font-mono bg-slate-100 px-2 py-0.5 rounded math-ltr">x: -- , y: --</span>
+            </div>
+            <div class="relative h-[420px] sm:h-[470px] w-full rounded-xl overflow-hidden border-2 border-emerald-700/40 shadow-inner bg-[#f4fbf6]">
+              <canvas id="examGraphCanvas" class="graph-canvas"></canvas>
+            </div>
+          </div>
+
+          <!-- Final Result Extraction Box -->
+          <div class="rounded-xl bg-amber-50/70 border border-amber-200 p-4 space-y-3">
+            <h4 class="text-sm font-extrabold text-amber-950">استنتاج النتيجة النهائية من الرسم البياني:</h4>
+            ${resultInputsHtml}
+            <div id="slopeHelperReadout" class="text-xs text-slate-600"></div>
+          </div>
+        </div>
+      `;
+
+      // Bind subview & tool buttons
+      container.querySelectorAll('[data-subview]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          d.graphSubView = btn.getAttribute('data-subview');
+          renderGraphTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      container.querySelectorAll('[data-gtool]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          d.graphTool = btn.getAttribute('data-gtool');
+          renderGraphTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      const bindInp = (id, field) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', e => { d[field] = e.target.value; });
+      };
+      bindInp('inpGraphSlope', 'userSlope');
+      bindInp('inpGraphL', 'userL');
+      bindInp('inpGraphCL', 'userCL');
+      bindInp('inpFrTheo', 'userFrTheo');
+      bindInp('inpFrPrac', 'userFrPrac');
+      bindInp('inpIrms', 'userIrms');
+
+      const btnAutoPlot = document.getElementById('btnAutoPlot');
+      if (btnAutoPlot) {
+        btnAutoPlot.addEventListener('click', () => {
+          autoPlotFromTable(expId);
+          drawGraphCanvas(expId);
+        });
+      }
+
+      const btnIdeal = document.getElementById('btnToggleIdeal');
+      if (btnIdeal) {
+        btnIdeal.addEventListener('click', () => {
+          d.showIdeal = !d.showIdeal;
+          renderGraphTab(container, expId);
+          if (window.lucide) lucide.createIcons();
+        });
+      }
+
+      document.getElementById('btnUndoGraph').addEventListener('click', () => {
+        if (expId === 1 || expId === 4) {
+          if (d.graphTool === 'slope' && d.slopePts.length) d.slopePts.pop();
+          else if (d.graphTool === 'line' && d.linePts.length) d.linePts.pop();
+          else if (d.graphPoints.length) d.graphPoints.pop();
+        } else if (expId === 3) {
+          if (d.graphTool === 'drop') d.dropF = null;
+          else if (d.graphSubView === 'I_F' && d.graphPointsI.length) d.graphPointsI.pop();
+          else if (d.graphPointsXL.length) d.graphPointsXL.pop();
+        }
+        drawGraphCanvas(expId);
+      });
+
+      document.getElementById('btnClearGraph').addEventListener('click', () => {
+        if (expId === 1 || expId === 4) {
+          d.graphPoints = []; d.linePts = []; d.slopePts = [];
+        } else if (expId === 3) {
+          d.graphPointsI = []; d.graphPointsXL = []; d.graphPointsXC = []; d.dropF = null;
+        }
+        drawGraphCanvas(expId);
+      });
+
+      document.getElementById('btnExportPNG').addEventListener('click', () => {
+        const canvas = document.getElementById('examGraphCanvas');
+        const link = document.createElement('a');
+        link.download = `graph_exp_${expId}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('تم حفظ ورقة الرسم البياني كصورة PNG.', 'success');
+      });
+
+      initGraphCanvas(expId);
+    }
+
+    function autoPlotFromTable(expId) {
+      const d = STATE.expData[expId];
+      if (!d.rows.length) {
+        showToast('الجدول فارغ! سجّل قراءات في المعمل أو حمّل جدول الكراسة أولاً.', 'warn');
+        return;
+      }
+      if (expId === 1) {
+        d.graphPoints = d.rows.map(r => {
+          const xl = r.userXL !== '' ? parseFloat(r.userXL) : (r.VL / Math.max(r.VR, 0.01)) * 150;
+          return { x: r.F, y: xl };
+        });
+      } else if (expId === 3) {
+        if (d.graphSubView === 'I_F') {
+          d.graphPointsI = d.rows.map(r => ({ x: r.F, y: r.I }));
+        } else {
+          d.graphPointsXL = d.rows.map(r => {
+            const I_A = Math.max(r.I * 1e-3, 1e-6);
+            return { x: r.F, y: r.userXL !== '' ? parseFloat(r.userXL) : r.VL / I_A };
+          });
+          d.graphPointsXC = d.rows.map(r => {
+            const I_A = Math.max(r.I * 1e-3, 1e-6);
+            return { x: r.F, y: r.userXC !== '' ? parseFloat(r.userXC) : r.VC / I_A };
+          });
+        }
+      } else if (expId === 4) {
+        d.graphPoints = d.rows.map(r => {
+          const fr2 = (r.Fr * r.Fr) / 1000;
+          const inv = r.userInvFr2 !== '' ? parseFloat(r.userInvFr2) : 1 / Math.max(fr2, 1e-6);
+          return { x: r.C, y: inv };
+        });
+      }
+      showToast('تم توقيع نقاط الجدول على ورقة الرسم البياني.', 'success');
+    }
+
+    function getGraphBounds(expId) {
+      const d = STATE.expData[expId];
+      if (expId === 1) return { xMin: 0, xMax: 30, xStep: 5, yMin: 0, yMax: 600, yStep: 100, xLabel: 'F (×10³ Hz)', yLabel: 'XL (Ω)' };
+      if (expId === 3 && d.graphSubView === 'I_F') return { xMin: 0, xMax: 40, xStep: 5, yMin: 0, yMax: 20, yStep: 4, xLabel: 'F (×10³ Hz)', yLabel: 'I (mA)' };
+      if (expId === 3 && d.graphSubView === 'XLXC_F') return { xMin: 0, xMax: 40, xStep: 5, yMin: 0, yMax: 1800, yStep: 300, xLabel: 'F (×10³ Hz)', yLabel: 'XL , XC (Ω)' };
+      return { xMin: -2, xMax: 8, xStep: 1, yMin: 0, yMax: 1.4, yStep: 0.2, xLabel: 'C (×10⁻⁹ F)', yLabel: '1/Fr² (×10⁻⁹ s²)' };
+    }
+
+    function initGraphCanvas(expId) {
+      const canvas = document.getElementById('examGraphCanvas');
+      if (!canvas) return;
+      const d = STATE.expData[expId];
+      const instr = document.getElementById('graphInstructionText');
+      if (instr) {
+        if (d.graphTool === 'plot') instr.textContent = 'الأداة الحالية: اضغط على الورقة لتوقيع النقاط (×).';
+        else if (d.graphTool === 'line') instr.textContent = 'الأداة الحالية: اضغط نقطتين لرسم الخط المستقيم بالمسطرة.';
+        else if (d.graphTool === 'slope') instr.textContent = 'الأداة الحالية: اضغط نقطتين على الخط لتكوين مثلث الميل (Δy / Δx).';
+        else if (d.graphTool === 'drop') instr.textContent = 'الأداة الحالية: اضغط على قمة المنحنى أو نقطة التقاطع لإسقاط عمود الرنين.';
+      }
+
+      const resize = () => {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(300, Math.floor(rect.height * dpr));
+        drawGraphCanvas(expId);
+      };
+      resize();
+
+      const getDataCoords = (evt) => {
+        const rect = canvas.getBoundingClientRect();
+        const px = evt.clientX - rect.left;
+        const py = evt.clientY - rect.top;
+        const pad = { left: 58, right: 24, top: 24, bottom: 48 };
+        const plotW = rect.width - pad.left - pad.right;
+        const plotH = rect.height - pad.top - pad.bottom;
+        const b = getGraphBounds(expId);
+        const x = b.xMin + ((px - pad.left) / plotW) * (b.xMax - b.xMin);
+        const y = b.yMax - ((py - pad.top) / plotH) * (b.yMax - b.yMin);
+        return { x, y, inside: px >= pad.left && px <= rect.width - pad.right && py >= pad.top && py <= rect.height - pad.bottom };
+      };
+
+      canvas.onpointermove = (evt) => {
+        const c = getDataCoords(evt);
+        const el = document.getElementById('cursorCoordText');
+        if (el && c.inside) {
+          el.textContent = `x: ${c.x.toFixed(2)} , y: ${c.y.toFixed(2)}`;
+        }
+      };
+
+      canvas.onpointerdown = (evt) => {
+        const c = getDataCoords(evt);
+        if (!c.inside) return;
+
+        if (expId === 1 || expId === 4) {
+          if (d.graphTool === 'plot') {
+            d.graphPoints.push({ x: c.x, y: c.y });
+          } else if (d.graphTool === 'line') {
+            if (d.linePts.length >= 2) d.linePts = [];
+            d.linePts.push({ x: c.x, y: c.y });
+          } else if (d.graphTool === 'slope') {
+            if (d.slopePts.length >= 2) d.slopePts = [];
+            d.slopePts.push({ x: c.x, y: c.y });
+          }
+        } else if (expId === 3) {
+          if (d.graphTool === 'plot') {
+            if (d.graphSubView === 'I_F') d.graphPointsI.push({ x: c.x, y: c.y });
+            else d.graphPointsXL.push({ x: c.x, y: c.y });
+          } else if (d.graphTool === 'drop') {
+            d.dropF = { x: c.x, y: c.y };
+          }
+        }
+        drawGraphCanvas(expId);
+      };
+    }
+
+    function drawGraphCanvas(expId) {
+      const canvas = document.getElementById('examGraphCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.direction = 'ltr'; // page is RTL; keep axis numbers/labels (e.g. -2, 1/Fr²) in LTR order
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const pad = { left: 58, right: 24, top: 24, bottom: 48 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+      const b = getGraphBounds(expId);
+      const d = STATE.expData[expId];
+
+      const toX = x => pad.left + ((x - b.xMin) / (b.xMax - b.xMin)) * plotW;
+      const toY = y => pad.top + ((b.yMax - y) / (b.yMax - b.yMin)) * plotH;
+
+      // 1. Millimeter paper background
+      ctx.fillStyle = '#f3fbf5';
+      ctx.fillRect(0, 0, w, h);
+
+      // Fine millimeter subgrid (5 subdivisions per major step)
+      const xSteps = Math.round((b.xMax - b.xMin) / b.xStep);
+      const ySteps = Math.round((b.yMax - b.yMin) / b.yStep);
+      const subX = xSteps * 5;
+      const subY = ySteps * 5;
+
+      for (let i = 0; i <= subX; i++) {
+        const px = pad.left + (i / subX) * plotW;
+        ctx.beginPath();
+        ctx.moveTo(px, pad.top);
+        ctx.lineTo(px, pad.top + plotH);
+        ctx.strokeStyle = i % 5 === 0 ? 'rgba(16, 128, 72, 0.38)' : 'rgba(16, 128, 72, 0.13)';
+        ctx.lineWidth = i % 5 === 0 ? 1.2 : 0.6;
+        ctx.stroke();
+      }
+      for (let j = 0; j <= subY; j++) {
+        const py = pad.top + (j / subY) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, py);
+        ctx.lineTo(pad.left + plotW, py);
+        ctx.strokeStyle = j % 5 === 0 ? 'rgba(16, 128, 72, 0.38)' : 'rgba(16, 128, 72, 0.13)';
+        ctx.lineWidth = j % 5 === 0 ? 1.2 : 0.6;
+        ctx.stroke();
+      }
+
+      // 2. Axes (draw y-axis at x=0 if in range)
+      const axisX0 = (b.xMin <= 0 && b.xMax >= 0) ? toX(0) : pad.left;
+      const axisY0 = pad.top + plotH;
+
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, axisY0);
+      ctx.lineTo(pad.left + plotW, axisY0);
+      ctx.moveTo(axisX0, pad.top);
+      ctx.lineTo(axisX0, pad.top + plotH);
+      ctx.stroke();
+
+      // Tick labels
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      for (let x = b.xMin; x <= b.xMax + 1e-6; x += b.xStep) {
+        const px = toX(x);
+        ctx.fillText(Number(x.toFixed(1)), px, axisY0 + 16);
+      }
+      ctx.textAlign = 'right';
+      for (let y = b.yMin; y <= b.yMax + 1e-6; y += b.yStep) {
+        const py = toY(y);
+        ctx.fillText(Number(y.toFixed(2)), pad.left - 8, py + 4);
+      }
+
+      // Axis Titles
+      ctx.font = 'bold 12px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#065f46';
+      ctx.fillText(b.xLabel, pad.left + plotW / 2, h - 10);
+      ctx.save();
+      ctx.translate(16, pad.top + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(b.yLabel, 0, 0);
+      ctx.restore();
+
+      // Helper to draw X mark
+      const drawCross = (x, y, color = '#1d4ed8') => {
+        const px = toX(x), py = toY(y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(px - 5, py - 5); ctx.lineTo(px + 5, py + 5);
+        ctx.moveTo(px + 5, py - 5); ctx.lineTo(px - 5, py + 5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(px, py, 7, 0, Math.PI * 2);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      };
+
+      // 3. Optional Theoretical Curve
+      if (d.showIdeal) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(79, 70, 229, 0.65)';
+        ctx.setLineDash([6, 4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (expId === 1) {
+          const slope = 2 * Math.PI * d.coilL;
+          ctx.moveTo(toX(0), toY(0));
+          ctx.lineTo(toX(b.xMax), toY(slope * b.xMax));
+        } else if (expId === 4) {
+          const slope = 4 * Math.PI * Math.PI * d.coilL * 1e-3;
+          const intercept = slope * 0.8;
+          ctx.moveTo(toX(-0.8), toY(0));
+          ctx.lineTo(toX(b.xMax), toY(slope * b.xMax + intercept));
+        } else if (expId === 3 && d.graphSubView === 'I_F') {
+          const L = d.coilL * 1e-3, C = 10e-9, R = 150, Vsrc = 2.25;
+          for (let f = 2; f <= 40; f += 0.5) {
+            const wRad = 2 * Math.PI * f * 1e3;
+            const z = Math.sqrt(R*R + Math.pow(wRad*L - 1/(wRad*C), 2));
+            const iMa = (Vsrc / z) * 1e3;
+            if (f === 2) ctx.moveTo(toX(f), toY(iMa));
+            else ctx.lineTo(toX(f), toY(iMa));
+          }
+        } else if (expId === 3 && d.graphSubView === 'XLXC_F') {
+          const L = d.coilL * 1e-3, C = 10e-9;
+          // XL
+          for (let f = 2; f <= 40; f += 1) {
+            const xl = 2 * Math.PI * f * 1e3 * L;
+            if (f === 2) ctx.moveTo(toX(f), toY(xl)); else ctx.lineTo(toX(f), toY(xl));
+          }
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.strokeStyle = 'rgba(217, 70, 239, 0.7)';
+          for (let f = 5; f <= 40; f += 0.5) {
+            const xc = 1 / (2 * Math.PI * f * 1e3 * C);
+            if (xc <= b.yMax) {
+              if (f === 5) ctx.moveTo(toX(f), toY(xc)); else ctx.lineTo(toX(f), toY(xc));
+            }
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Student Plotted Points & Lines
+      const slopeHelper = document.getElementById('slopeHelperReadout');
+      if (slopeHelper) slopeHelper.innerHTML = '';
+
+      if (expId === 1 || expId === 4) {
+        d.graphPoints.forEach(p => drawCross(p.x, p.y, '#1d4ed8'));
+
+        if (d.linePts.length === 2) {
+          const [p1, p2] = d.linePts;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(toX(p1.x), toY(p1.y));
+          ctx.lineTo(toX(p2.x), toY(p2.y));
+          ctx.stroke();
+        } else if (d.linePts.length === 1) {
+          drawCross(d.linePts[0].x, d.linePts[0].y, '#dc2626');
+        }
+
+        if (d.slopePts.length === 2) {
+          const [s1, s2] = d.slopePts;
+          ctx.save();
+          ctx.strokeStyle = '#dc2626';
+          ctx.setLineDash([5, 4]);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(toX(s1.x), toY(s1.y));
+          ctx.lineTo(toX(s2.x), toY(s1.y));
+          ctx.lineTo(toX(s2.x), toY(s2.y));
+          ctx.stroke();
+          ctx.restore();
+
+          const dx = s2.x - s1.x;
+          const dy = s2.y - s1.y;
+          const slopeVal = Math.abs(dx) > 1e-4 ? (dy / dx) : 0;
+          if (slopeHelper) {
+            slopeHelper.innerHTML = `<span class="font-bold text-rose-700">مثلث الميل المرسوم:</span> <span class="math-ltr">Δy = ${dy.toFixed(2)} , Δx = ${dx.toFixed(2)} ⇒ Slope = ${slopeVal.toFixed(3)}</span>`;
+          }
+        }
+      } else if (expId === 3) {
+        if (d.graphSubView === 'I_F') {
+          const sorted = [...d.graphPointsI].sort((a, b) => a.x - b.x);
+          if (sorted.length > 1) {
+            ctx.strokeStyle = '#1d4ed8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            sorted.forEach((p, i) => i === 0 ? ctx.moveTo(toX(p.x), toY(p.y)) : ctx.lineTo(toX(p.x), toY(p.y)));
+            ctx.stroke();
+          }
+          sorted.forEach(p => drawCross(p.x, p.y, '#1d4ed8'));
+        } else {
+          const sXL = [...d.graphPointsXL].sort((a, b) => a.x - b.x);
+          const sXC = [...d.graphPointsXC].sort((a, b) => a.x - b.x);
+          if (sXL.length > 1) {
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            sXL.forEach((p, i) => i === 0 ? ctx.moveTo(toX(p.x), toY(p.y)) : ctx.lineTo(toX(p.x), toY(p.y)));
+            ctx.stroke();
+          }
+          sXL.forEach(p => drawCross(p.x, p.y, '#2563eb'));
+          if (sXC.length > 1) {
+            ctx.strokeStyle = '#9333ea';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            sXC.forEach((p, i) => i === 0 ? ctx.moveTo(toX(p.x), toY(p.y)) : ctx.lineTo(toX(p.x), toY(p.y)));
+            ctx.stroke();
+          }
+          sXC.forEach(p => drawCross(p.x, p.y, '#9333ea'));
+        }
+
+        if (d.dropF) {
+          ctx.save();
+          ctx.strokeStyle = '#dc2626';
+          ctx.setLineDash([5, 4]);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(toX(d.dropF.x), toY(d.dropF.y));
+          ctx.lineTo(toX(d.dropF.x), axisY0);
+          ctx.moveTo(toX(d.dropF.x), toY(d.dropF.y));
+          ctx.lineTo(axisX0, toY(d.dropF.y));
+          ctx.stroke();
+          ctx.restore();
+          if (slopeHelper) {
+            slopeHelper.innerHTML = `<span class="font-bold text-rose-700">نقطة إسقاط الرنين:</span> <span class="math-ltr">Fr = ${d.dropF.x.toFixed(1)} kHz , y = ${d.dropF.y.toFixed(1)}</span>`;
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 10. ORAL EXAM BANK (PAGES 5 & 6 FROM NOTEBOOK)
+    // =========================================================================
+    function renderOralBank(container) {
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+            <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <i data-lucide="book-marked" class="w-5 h-5 text-amber-500"></i>
+              <span>أولاً: أهم التعريفات والعلاقات (صفحة 5 من الكراسة)</span>
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${ORAL_QUESTIONS.definitions.map(item => `
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <div class="text-sm font-extrabold text-indigo-900">${item.term}</div>
+                  <p class="text-xs text-slate-700 leading-relaxed">${item.def}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <i data-lucide="help-circle" class="w-5 h-5 text-emerald-600"></i>
+                <span>ثانياً: أسئلة "علل" و "هل يمكن" للامتحان الشفوي (اضغط لإظهار الإجابة)</span>
+              </h3>
+              <button type="button" id="btnRevealAllOral" class="text-xs font-bold text-indigo-700 hover:underline">إظهار كل الإجابات</button>
+            </div>
+            <div class="space-y-2.5">
+              ${ORAL_QUESTIONS.whyQuestions.map((item, idx) => {
+                const open = !!STATE.oralRevealed[idx];
+                return `
+                  <div class="rounded-xl border border-slate-200 overflow-hidden">
+                    <button type="button" data-oral-idx="${idx}" class="w-full text-right px-4 py-3 bg-slate-50 hover:bg-slate-100 flex items-center justify-between gap-3 transition">
+                      <span class="text-xs sm:text-sm font-bold text-slate-900">${idx + 1}. ${item.q}</span>
+                      <i data-lucide="${open ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                    </button>
+                    ${open ? `<div class="px-4 py-3 bg-emerald-50/70 border-t border-emerald-200 text-xs sm:text-sm text-emerald-950 font-semibold">${item.a}</div>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      container.querySelectorAll('[data-oral-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = btn.getAttribute('data-oral-idx');
+          STATE.oralRevealed[idx] = !STATE.oralRevealed[idx];
+          renderOralBank(container);
+          if (window.lucide) lucide.createIcons();
+        });
+      });
+
+      document.getElementById('btnRevealAllOral').addEventListener('click', () => {
+        ORAL_QUESTIONS.whyQuestions.forEach((_, idx) => { STATE.oralRevealed[idx] = true; });
+        renderOralBank(container);
+        if (window.lucide) lucide.createIcons();
+      });
+    }
+
+    // =========================================================================
+    // 11. EXAM GRADING ENGINE (OUT OF 100)
+    // =========================================================================
+    function openGradeModal() {
+      if (STATE.activeView === 'oral') {
+        showToast('اختر إحدى التجارب الأربع لتصحيح ورقتها!', 'warn');
+        return;
+      }
+      STATE.examSubmitted = true;
+      stopExamTimer(); // once the paper is submitted the clock must not keep running and re-open the result
+      const expId = STATE.activeView;
+      const exp = EXPERIMENTS[expId];
+      const d = STATE.expData[expId];
+
+      // 1. Aim & Theory (20 pts)
+      const countMatches = (txt, kws) => kws.filter(k => txt.toLowerCase().includes(k.toLowerCase())).length;
+      const aimScore = Math.min(10, countMatches(d.aimText, exp.aimKeywords) * 4);
+      const theoryScore = Math.min(10, countMatches(d.theoryText, exp.theoryKeywords) * 4);
+      const sec1 = aimScore + theoryScore;
+
+      // 2. Apparatus (15 pts)
+      const correctPicked = d.selectedTools.filter(t => exp.tools.includes(t)).length;
+      const wrongPicked = d.selectedTools.filter(t => !exp.tools.includes(t)).length;
+      const sec2 = Math.max(0, Math.round(((correctPicked - wrongPicked * 0.5) / exp.tools.length) * 15));
+
+      // 3. Laws (15 pts)
+      const trueLaws = exp.laws.filter(l => l.correct).map(l => l.id);
+      const lawCorrect = d.selectedLaws.filter(l => trueLaws.includes(l)).length;
+      const lawWrong = d.selectedLaws.filter(l => !trueLaws.includes(l)).length;
+      const sec3 = Math.max(0, Math.round(((lawCorrect - lawWrong * 0.5) / trueLaws.length) * 15));
+
+      // 4. Table & Practical Measurements (25 pts)
+      let sec4 = 0;
+      if (expId === 2) {
+        const hasV = d.measuredV !== '' && d.measuredI !== '';
+        const hasTheo = d.userXL !== '' && d.userXC !== '' && d.userZTheo !== '';
+        const hasPrac = d.userZPrac !== '';
+        sec4 = (hasV ? 10 : 0) + (hasTheo ? 10 : 0) + (hasPrac ? 5 : 0);
+      } else {
+        const countPts = Math.min(15, d.rows.length * 3);
+        const calcPts = d.rows.length > 0 && d.rows.some(r => r.userXL || r.userFr2) ? 10 : 0;
+        sec4 = countPts + calcPts;
+      }
+
+      // 5. Graph & Final Result (25 pts)
+      let sec5 = 0;
+      if (expId === 2) {
+        const F = d.freq * 1e3, L = d.coilL * 1e-3, C = 10e-9, R = 150;
+        const trueZ = Math.sqrt(R*R + Math.pow(2*Math.PI*F*L - 1/(2*Math.PI*F*C), 2));
+        const zOk = d.userZTheo !== '' && Math.abs(parseFloat(d.userZTheo) - trueZ) <= trueZ * 0.1;
+        sec5 = zOk ? 25 : (d.userZTheo !== '' ? 12 : 0);
+      } else if (expId === 1) {
+        const ptsScore = Math.min(10, d.graphPoints.length * 2);
+        const lineScore = d.linePts.length === 2 ? 5 : 0;
+        const resOk = d.userL !== '' && Math.abs(parseFloat(d.userL) - d.coilL) <= 0.6;
+        sec5 = ptsScore + lineScore + (resOk ? 10 : (d.userL !== '' ? 5 : 0));
+      } else if (expId === 3) {
+        const ptsScore = Math.min(10, (d.graphPointsI.length + d.graphPointsXL.length) * 2);
+        const dropScore = d.dropF ? 5 : 0;
+        const resScore = (d.userFrPrac !== '' ? 5 : 0) + (d.userFrTheo !== '' ? 5 : 0);
+        sec5 = ptsScore + dropScore + resScore;
+      } else if (expId === 4) {
+        const ptsScore = Math.min(10, d.graphPoints.length * 2);
+        const lineScore = d.linePts.length === 2 ? 5 : 0;
+        const resScore = (d.userL !== '' ? 5 : 0) + (d.userCL !== '' ? 5 : 0);
+        sec5 = ptsScore + lineScore + resScore;
+      }
+
+      const total = Math.min(100, sec1 + sec2 + sec3 + sec4 + sec5);
+      const gradeLabel = total >= 85 ? 'امتياز' : total >= 75 ? 'جيد جداً' : total >= 65 ? 'جيد' : total >= 50 ? 'مقبول' : 'يحتاج مراجعة';
+      const gradeColor = total >= 85 ? 'text-emerald-600' : total >= 65 ? 'text-sky-600' : 'text-rose-600';
+
+      const body = document.getElementById('gradeModalBody');
+      body.innerHTML = `
+        <div class="text-center p-4 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="text-xs font-bold text-slate-500">${exp.title}</div>
+          <div class="text-4xl font-black mt-1 ${gradeColor}">${total} / 100</div>
+          <div class="text-sm font-extrabold text-slate-800 mt-1">التقدير: ${gradeLabel}</div>
+        </div>
+
+        <div class="space-y-2 text-xs sm:text-sm">
+          <div class="flex justify-between p-2.5 rounded-lg bg-slate-50 border"><span>1. الغرض ونظرية التجربة</span><strong>${sec1} / 20</strong></div>
+          <div class="flex justify-between p-2.5 rounded-lg bg-slate-50 border"><span>2. اختيار الأدوات الصحيحة</span><strong>${sec2} / 15</strong></div>
+          <div class="flex justify-between p-2.5 rounded-lg bg-slate-50 border"><span>3. القوانين المستخدمة</span><strong>${sec3} / 15</strong></div>
+          <div class="flex justify-between p-2.5 rounded-lg bg-slate-50 border"><span>4. القياسات العملية والجدول</span><strong>${sec4} / 25</strong></div>
+          <div class="flex justify-between p-2.5 rounded-lg bg-slate-50 border"><span>5. الرسم البياني والنتيجة النهائية</span><strong>${sec5} / 25</strong></div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1.5 text-emerald-950">
+          <div><strong>الغرض النموذجي:</strong> ${exp.aim}</div>
+          <div><strong>النظرية النموذجية:</strong> ${exp.theory}</div>
+          <div><strong>الطريقة النظرية:</strong> ${exp.theoreticalMethod}</div>
+        </div>
+
+        <div class="flex justify-end gap-2">
+          <button type="button" id="btnCloseModalBottom" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">إغلاق ومراجعة الورقة</button>
+        </div>
+      `;
+
+      const modal = document.getElementById('gradeModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('btnCloseModalBottom').addEventListener('click', closeGradeModal);
+      renderAll();
+    }
+
+    function closeGradeModal() {
+      const modal = document.getElementById('gradeModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 12. BOOTSTRAP GLOBAL EVENTS
+    // =========================================================================
+    document.getElementById('btnModeTrain').addEventListener('click', () => {
+      STATE.mode = 'train';
+      stopExamTimer();
+      showToast('تم التحويل إلى وضع التدريب (التلميحات مفعّلة).', 'info');
+      renderAll();
+    });
+
+    document.getElementById('btnModeExam').addEventListener('click', () => {
+      STATE.mode = 'exam';
+      STATE.examSubmitted = false;
+      Object.values(STATE.expData).forEach(d => { d.showModel = false; d.showIdeal = false; });
+      startExamTimer();
+      showToast('بدأ وضع الامتحان الحقيقي! الوقت 60 دقيقة — بالتوفيق.', 'warn');
+      renderAll();
+    });
+
+    document.getElementById('btnRandomDraw').addEventListener('click', () => {
+      const pick = Math.floor(Math.random() * 4) + 1;
+      STATE.activeView = pick;
+      STATE.activeTab = 'theory';
+      STATE.mode = 'exam';
+      STATE.examSubmitted = false;
+      STATE.expData[pick].showModel = false;
+      startExamTimer();
+      showToast(`ورقة القرعة: ${EXPERIMENTS[pick].title}`, 'success');
+      renderAll();
+    });
+
+    document.getElementById('btnSubmitExam').addEventListener('click', openGradeModal);
+    document.getElementById('btnCloseGradeModal').addEventListener('click', closeGradeModal);
+
+    window.addEventListener('resize', () => {
+      if (STATE.activeView !== 'oral' && STATE.activeTab === 'graph' && STATE.activeView !== 2) {
+        initGraphCanvas(STATE.activeView);
+      }
+    });
+
+    // Initial render
+    renderAll();
+  </script>
+</body>
+</html>
